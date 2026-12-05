@@ -175,10 +175,15 @@ pnpm typecheck   # tsc --noEmit
   read `code` and `retryable` off the thrown error. EmDash's pipeline
   rethrows the provider's own error object, so these fields survive.
   - `retryable: true` means **stop the run**. It covers rate limits,
-    outages, network errors and timeouts, and also 401/403 and missing
-    settings, because no other recipient would get through either.
-  - `retryable: false` is for refusals of this one recipient:
-    `REJECTED`, and 4xx errors such as `INVALID_REQUEST`.
+    outages, network errors, `TIMEOUT`, and also auth errors, unknown 4xx
+    and missing settings, because no other recipient would get through
+    either.
+  - `retryable: false` is only for refusals of this one message:
+    `REJECTED`, and 400/422 errors such as `INVALID_REQUEST`.
+  - **Duplicates beat silence, except here.** A 2xx is always delivered,
+    even with an unreadable body: calling it a failure makes a resumed
+    broadcast send it twice. `TIMEOUT` is the one case where delivery is
+    unknown; it stops the run, and Retry may duplicate that one message.
   - comail also answers a malformed DID setting with `INVALID_REQUEST`.
     That's why the handler validates the DID first and throws a retryable
     `NOT_CONFIGURED` instead (found in an end-to-end run). Catch other

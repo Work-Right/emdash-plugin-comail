@@ -70,15 +70,37 @@ describe("sendViaComail", () => {
 		}
 	});
 
-	it("network errors, non-JSON bodies and empty 200s are retryable", async () => {
+	it("network errors and non-JSON error bodies are retryable", async () => {
 		const net = http(async () => {
 			throw new TypeError("fetch failed");
 		});
 		expect(await failure(sendViaComail(net, CREDS, MSG))).toMatchObject({ code: "NETWORK", retryable: true });
 		const html = http(async () => new Response("<html>gateway</html>", { status: 502 }));
 		expect(await failure(sendViaComail(html, CREDS, MSG))).toMatchObject({ code: "BAD_RESPONSE", retryable: true });
-		const empty = http(async () => json(200, { accepted: [], rejected: [] }));
-		expect(await failure(sendViaComail(empty, CREDS, MSG))).toMatchObject({ code: "BAD_RESPONSE", retryable: true });
+	});
+
+	it("a timeout has its own code: delivery is unknown", async () => {
+		const slow = http(async () => {
+			throw new DOMException("The operation timed out.", "TimeoutError");
+		});
+		const err = await failure(sendViaComail(slow, CREDS, MSG));
+		expect(err).toMatchObject({ code: "TIMEOUT", retryable: true });
+		expect(err.message).toMatch(/unknown/i);
+	});
+
+	it("a 2xx comail took counts as delivered even when its body is unreadable", async () => {
+		expect(await sendViaComail(http(async () => new Response("", { status: 200 })), CREDS, MSG)).toBe("unknown");
+		expect(await sendViaComail(http(async () => new Response(null, { status: 204 })), CREDS, MSG)).toBe("unknown");
+		expect(await sendViaComail(http(async () => json(200, { accepted: [], rejected: [] })), CREDS, MSG)).toBe("unknown");
+	});
+
+	it("unknown 4xx stop the run; only 400 and 422 refuse one recipient", async () => {
+		for (const status of [404, 405, 408, 410, 413, 425]) {
+			const h = http(async () => json(status, { error: "x", code: "SOMETHING" }));
+			expect(await failure(sendViaComail(h, CREDS, MSG))).toMatchObject({ retryable: true });
+		}
+		const unprocessable = http(async () => json(422, { error: "bad to", code: "INVALID_RECIPIENT" }));
+		expect(await failure(sendViaComail(unprocessable, CREDS, MSG))).toMatchObject({ code: "INVALID_RECIPIENT", retryable: false });
 	});
 });
 
@@ -123,10 +145,14 @@ describe("createComailDeliver (email:deliver hook)", () => {
 		const deliver = createComailDeliver({ from: "events@example.com" });
 		const c = ctx({ apiKey: "k", did: "did:plc:not valid" }, ok);
 		expect(await failure(deliver(event("gathering"), c as never))).toMatchObject({ code: "NOT_CONFIGURED", retryable: true });
-		const web = ctx({ apiKey: "k", did: "did:web:mail.example.com" }, ok);
-		await deliver(event("gathering"), web as never);
+		const upper = ctx({ apiKey: "k", did: "did:plc:EWVI7NXZYOUN6ZHXRHS64OIZ" }, ok);
+		expect(await failure(deliver(event("gathering"), upper as never))).toMatchObject({ code: "NOT_CONFIGURED" });
+		for (const did of ["did:web:mail.example.com", "did:web:Mail.Example.com", "did:web:example.com%3A8443:users:al%40ice"]) {
+			const web = ctx({ apiKey: "k", did }, ok);
+			await deliver(event("gathering"), web as never);
+			expect(web.http.fetch).toHaveBeenCalledTimes(1);
+		}
 		expect(c.http.fetch).not.toHaveBeenCalled();
-		expect(web.http.fetch).toHaveBeenCalledTimes(1);
 	});
 
 	it("refuses cc (comail sends one recipient per call)", async () => {
