@@ -179,6 +179,10 @@ pnpm typecheck   # tsc --noEmit
     settings, because no other recipient would get through either.
   - `retryable: false` is for refusals of this one recipient:
     `REJECTED`, and 4xx errors such as `INVALID_REQUEST`.
+  - comail also answers a malformed DID setting with `INVALID_REQUEST`.
+    That's why the handler validates the DID first and throws a retryable
+    `NOT_CONFIGURED` instead (found in an end-to-end run). Catch other
+    configuration errors before the request in the same way.
 - **Bare From only.** comail rejects `Name <addr>`, and `comailEmail()`
   refuses it at config time.
 - **Hook timeout.** The hook timeout is 15 s, above the 10 s fetch timeout.

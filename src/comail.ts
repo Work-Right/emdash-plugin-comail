@@ -124,6 +124,9 @@ export interface ComailOptions {
 	categories?: Record<string, EmailCategory>;
 }
 
+// did:plc is 24 base32 chars; did:web is a hostname (optionally %3A port, :path).
+const DID_RE = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+(%3[aA]\d+)?(:[a-zA-Z0-9._-]+)*)$/;
+
 type DeliverCtx = Pick<PluginContext, "settings" | "http" | "log">;
 
 /** The `email:deliver` handler. Exported for tests; use `comailEmail()`. */
@@ -137,6 +140,12 @@ export function createComailDeliver(options: ComailOptions) {
 		const did = (await ctx.settings.get<string>("did"))?.trim();
 		if (!apiKey || !did || !ctx.http) {
 			throw new ComailError("NOT_CONFIGURED", "Set the comail API key and DID in the plugin settings", true);
+		}
+		// comail answers a malformed DID with 400 INVALID_REQUEST, which reads
+		// as a per-recipient refusal; catch it here so a bulk send stops instead
+		// of failing every recipient one by one.
+		if (!DID_RE.test(did)) {
+			throw new ComailError("NOT_CONFIGURED", `The comail DID setting isn't a valid DID: ${did}`, true);
 		}
 		const category = options.categories?.[source];
 		const messageId = await sendViaComail(ctx.http, { apiKey, did }, {

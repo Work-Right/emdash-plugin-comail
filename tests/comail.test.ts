@@ -98,7 +98,7 @@ describe("createComailDeliver (email:deliver hook)", () => {
 
 	it("sends from the configured address with the source's category", async () => {
 		const deliver = createComailDeliver({ from: "events@example.com", categories: { gathering: "broadcast" } });
-		const c = ctx({ apiKey: "k", did: "did:plc:x" }, ok);
+		const c = ctx({ apiKey: "k", did: "did:plc:ewvi7nxzyoun6zhxrhs64oiz" }, ok);
 		await deliver(event("gathering", { html: "<p>Hello</p>" }), c as never);
 		expect(JSON.parse(String(c.http.fetch.mock.calls[0]![1]?.body))).toEqual({
 			from: "events@example.com",
@@ -119,9 +119,19 @@ describe("createComailDeliver (email:deliver hook)", () => {
 		expect(c.http.fetch).not.toHaveBeenCalled();
 	});
 
+	it("stops (retryable) on a malformed DID instead of letting comail refuse each recipient", async () => {
+		const deliver = createComailDeliver({ from: "events@example.com" });
+		const c = ctx({ apiKey: "k", did: "did:plc:not valid" }, ok);
+		expect(await failure(deliver(event("gathering"), c as never))).toMatchObject({ code: "NOT_CONFIGURED", retryable: true });
+		const web = ctx({ apiKey: "k", did: "did:web:mail.example.com" }, ok);
+		await deliver(event("gathering"), web as never);
+		expect(c.http.fetch).not.toHaveBeenCalled();
+		expect(web.http.fetch).toHaveBeenCalledTimes(1);
+	});
+
 	it("refuses cc (comail sends one recipient per call)", async () => {
 		const deliver = createComailDeliver({ from: "events@example.com" });
-		const c = ctx({ apiKey: "k", did: "did:plc:x" }, ok);
+		const c = ctx({ apiKey: "k", did: "did:plc:ewvi7nxzyoun6zhxrhs64oiz" }, ok);
 		expect(await failure(deliver(event("x", { cc: ["b@example.com"] }), c as never))).toMatchObject({
 			code: "CC_UNSUPPORTED",
 			retryable: false,

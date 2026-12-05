@@ -45,7 +45,7 @@ A failed send throws `ComailError` with `code` and `retryable`. Callers that sen
 
 | `retryable` | Codes |
 |---|---|
-| `true`: pause the whole run | `RATE_LIMITED`, `QUEUE_FULL`, `TEMPORARILY_UNAVAILABLE`, `INTERNAL_ERROR`, any 401/403/429/5xx, `NETWORK` (including the 10 s timeout), `BAD_RESPONSE`, `NOT_CONFIGURED` |
+| `true`: pause the whole run | `RATE_LIMITED`, `QUEUE_FULL`, `TEMPORARILY_UNAVAILABLE`, `INTERNAL_ERROR`, any 401/403/429/5xx, `NETWORK` (including the 10 s timeout), `BAD_RESPONSE`, `NOT_CONFIGURED` (missing key or DID, or a malformed DID) |
 | `false`: this recipient only | `REJECTED` (comail refused the recipient), other 4xx such as `INVALID_REQUEST`, `CC_UNSUPPORTED` |
 
 comail sends one recipient per message, so a message with `cc` is refused.
