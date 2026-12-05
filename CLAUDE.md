@@ -132,49 +132,59 @@ already set. `cf` caches account details in `.cloudflare/` (gitignored).
 
 ## What this project is
 
-<!-- One paragraph: what does this project do, who is it for? -->
-
-TODO: describe emdash-plugin-comail.
+`@work-right/emdash-plugin-comail` is a tiny **native** plugin for
+[EmDash CMS](https://github.com/emdash-cms/emdash). It registers an
+`email-transport` provider: an exclusive `email:deliver` hook that sends
+every EmDash email (auth mail, and any plugin's `ctx.email.send()`) through
+[comail.at](https://comail.at)'s HTTP Send API. It was extracted from
+`Work-Right/buildtreat` (`src/lib/server/messaging/email.ts`) and is used by
+`Work-Right/emdash-plugin-gathering` for email broadcasts.
 
 ## Architecture at a glance
 
-<!--
-  Mental model first: how should Claude reason about this codebase?
-  System diagram or short description of the moving parts.
--->
-
-TODO: sketch the architecture.
+- `src/comail.ts`:
+  - `sendViaComail(http, creds, msg)` is one POST to
+    `https://smtp.atmos.email/v1/send`, with `Authorization: Bearer <key>`
+    and `X-Atmos-DID`. It throws `ComailError { code, retryable }`.
+  - `createComailDeliver(options)` builds the hook handler.
+- `src/index.ts`:
+  - `comailEmail(options)` returns the descriptor for `astro.config.mjs`;
+  - `createPlugin(options)` returns the `definePlugin` result;
+  - `SETTINGS_SCHEMA` holds the API key (`secret`) and the DID (`string`).
+- The From address and per-source categories are **options**. The API key
+  and DID are **settings**, so the key is encrypted at rest.
 
 ## How to work on this
 
-<!--
-  Project-specific workflow on top of the cross-project conventions above.
-  Examples: which feature flags to use, which commands run tests,
-  which environments to deploy to, what NOT to touch without checking.
--->
+The EmDash source is the API reference:
+- `packages/core/src/plugins/email.ts` (the pipeline);
+- `packages/core/src/plugins/hooks.ts` (`invokeExclusiveHook`);
+- `packages/cloudflare/src/plugins/cloudflare-email.ts` (a sibling provider).
 
 ### Quick reference
 
 ```
-# Run tests
-TODO: cargo test  /  pnpm test  /  pytest
-
-# Run dev server
-TODO: cargo run  /  pnpm dev  /  python -m foo
-
-# Deploy
-TODO
+pnpm test        # vitest
+pnpm typecheck   # tsc --noEmit
+# No deploy: published as an npm package.
 ```
 
 ### Hot zones
 
-<!--
-  Areas that need extra care. Things where a "normal" change has
-  surprising consequences. Examples: schema migrations, public APIs,
-  pricing logic, OAuth flows.
--->
-
-TODO: list the parts of the codebase that need extra care.
+- **The `retryable` contract.** Callers (gathering's broadcast runner)
+  read `code` and `retryable` off the thrown error. EmDash's pipeline
+  rethrows the provider's own error object, so these fields survive.
+  - `retryable: true` means **stop the run**. It covers rate limits,
+    outages, network errors and timeouts, and also 401/403 and missing
+    settings, because no other recipient would get through either.
+  - `retryable: false` is for refusals of this one recipient:
+    `REJECTED`, and 4xx errors such as `INVALID_REQUEST`.
+- **Bare From only.** comail rejects `Name <addr>`, and `comailEmail()`
+  refuses it at config time.
+- **Hook timeout.** The hook timeout is 15 s, above the 10 s fetch timeout.
+  A hook timeout would surface as a generic error with no code.
+- **Upstream EmDash contributions go through Bryan.** EmDash's AI policy
+  forbids agents from opening PRs, issues or discussion comments there.
 
 ## Decision log
 
