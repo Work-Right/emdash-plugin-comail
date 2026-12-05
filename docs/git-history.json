@@ -1,0 +1,42 @@
+[
+  {
+    "hash": "92e5b38a61c31d602c519dfd162f1f6bca7c8531",
+    "short_hash": "92e5b38",
+    "author": "Bryan Guffey",
+    "date": "2026-12-04T23:08:42-08:00",
+    "message": "fix: address code review on the comail transport\n\n- A timeout is TIMEOUT (delivery unknown), not plain NETWORK.\n- A 2xx counts as delivered even with an unreadable body or no named\n  recipient, so a resumed broadcast can't send it twice; warn instead.\n- Unknown 4xx (404/405/408/410/413/425…) stop the run; only 400/422 are\n  per-recipient refusals.\n- DID check: did:web hosts are case-insensitive and paths may hold %XX;\n  did:plc stays strict.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 4
+  },
+  {
+    "hash": "18d7892e06a3f5cfba67bf7ed9522338962f809c",
+    "short_hash": "18d7892",
+    "author": "Bryan Guffey",
+    "date": "2026-12-04T22:59:39-08:00",
+    "message": "fix: stop on a malformed DID setting instead of failing each recipient\n\ncomail answers a bad X-Atmos-DID with 400 INVALID_REQUEST, which is\notherwise a per-recipient refusal; a bulk send would mark every\nrecipient failed. Validate the DID first and throw retryable\nNOT_CONFIGURED. Found in an end-to-end run against a scratch EmDash site.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 4
+  },
+  {
+    "hash": "305d24b1b7730c12d5243f2c80cdf4723f20fd03",
+    "short_hash": "305d24b",
+    "author": "Bryan Guffey",
+    "date": "2026-12-04T22:54:48-08:00",
+    "message": "docs: README and CLAUDE.md for the comail plugin\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 2
+  },
+  {
+    "hash": "fabd5759b44d0dbc48bb24f40011893fa5587ee6",
+    "short_hash": "fabd575",
+    "author": "Bryan Guffey",
+    "date": "2026-12-04T22:54:42-08:00",
+    "message": "feat: comail email-transport provider for EmDash\n\nExclusive email:deliver hook posting to smtp.atmos.email/v1/send with\nBearer key + X-Atmos-DID (key and DID in plugin settings, key secret).\nFailures throw ComailError { code, retryable }; retryable means stop the\nrun, so auth/config errors are retryable and only per-recipient refusals\nare not. Port of buildtreat's messaging/email.ts.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 4
+  },
+  {
+    "hash": "57b29c849dbd9f766d56755020f369e7c9dfa7ec",
+    "short_hash": "57b29c8",
+    "author": "Bryan Guffey",
+    "date": "2026-12-04T22:54:32-08:00",
+    "message": "chore: TypeScript package scaffold (pnpm, vitest, tsc, CI)\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  }
+]

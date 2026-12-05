@@ -1,0 +1,28 @@
+{
+	"name": "@work-right/emdash-plugin-comail",
+	"version": "0.1.0",
+	"description": "comail.at email transport for EmDash: every plugin's ctx.email.send() goes out through comail",
+	"type": "module",
+	"main": "src/index.ts",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"files": [
+		"src"
+	],
+	"license": "MIT",
+	"packageManager": "pnpm@12.16.1",
+	"scripts": {
+		"test": "vitest run",
+		"typecheck": "tsc --noEmit"
+	},
+	"peerDependencies": {
+		"emdash": ">=1.7.0"
+	},
+	"devDependencies": {
+		"@types/node": "^26.6.11",
+		"emdash": "^1.7.0",
+		"typescript": "^6.0.3",
+		"vitest": "^4.1.12"
+	}
+}
