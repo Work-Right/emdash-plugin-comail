@@ -51,8 +51,8 @@ A failed send throws `ComailError` with `code` and `retryable`. Callers that sen
 
 | `retryable` | When |
 |---|---|
-| `true`: pause the whole run | Auth (401/403), rate limits (429), comail's `RATE_LIMITED`, `QUEUE_FULL`, `TEMPORARILY_UNAVAILABLE` and `INTERNAL_ERROR`, any 5xx, any 4xx other than 400/422 (e.g. a moved API), `NETWORK`, `BAD_RESPONSE`, `NOT_CONFIGURED` (missing key or DID, or a malformed DID), `TIMEOUT` |
-| `false`: this recipient only | `REJECTED` (comail refused the recipient), 400/422 such as `INVALID_REQUEST`, `CC_UNSUPPORTED` |
+| `true`: pause the whole run | Auth (401/403), rate limits (429), comail's `RATE_LIMITED`, `QUEUE_FULL`, `TEMPORARILY_UNAVAILABLE` and `INTERNAL_ERROR`, any 5xx, any 4xx other than 400/422 (e.g. a moved API), `NETWORK`, `BAD_RESPONSE` (a non-JSON error body at any status, including 400/422: it didn't come from comail), `NOT_CONFIGURED` (missing key or DID, or a malformed DID), `TIMEOUT` |
+| `false`: this recipient only | `REJECTED` (comail refused the recipient), a 400/422 with a comail error body such as `INVALID_REQUEST`, `CC_UNSUPPORTED` |
 
 **Delivery unknown.** comail may already have accepted a message whose call timed out after 10 s (`TIMEOUT`). Resuming the run can then send that one message twice. A 2xx whose body can't be read, or that names no recipient, counts as delivered. That avoids duplicates, at the risk of missing a message comail silently dropped. It's logged as a warning.
 
@@ -71,12 +71,12 @@ pnpm smoke      # pack the tarball and load it in plain Node, as EmDash does
 ## Releasing
 
 1. Bump `version` in `package.json` and `VERSION` in `src/index.ts` (a test fails if they differ), and move the `CHANGELOG.md` entries under the new version.
-2. Merge to `main`, then tag it: `git tag v0.1.0 && git push origin v0.1.0`.
-3. `.github/workflows/release.yml` checks the tag matches `package.json`, runs the tests and the smoke test, and publishes to npm with provenance.
+2. Merge to `main`, then tag the merge commit: `git tag v0.1.1 && git push origin v0.1.1`.
+3. `.github/workflows/release.yml` checks that the tagged commit is on `main` and that the tag matches `package.json`, runs the tests and the smoke test, and publishes to npm with provenance.
 
 Publishing uses npm trusted publishing, so no npm token is stored in GitHub. One-time setup:
 - create the `work-right` organization on npmjs.com, so the `@work-right` scope exists;
-- publish the first version by hand (`npm login`, then `npm publish --access public`; `prepack` builds `dist/`), because trusted publishing is configured on an existing package;
+- publish the first version by hand (`npm login`, then `npm publish --access public`; `prepack` builds `dist/`), because trusted publishing is configured on an existing package. Don't push a tag for that hand-published version: the workflow would fail trying to publish it again;
 - on npmjs.com, open the package's **Settings → Trusted publishing**, and add GitHub Actions with repository `Work-Right/emdash-plugin-comail` and workflow `release.yml`.
 
 ## License

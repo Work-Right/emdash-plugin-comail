@@ -148,11 +148,12 @@ export interface ComailOptions {
 	categories?: Record<string, EmailCategory>;
 }
 
-// did:plc is 24 lowercase base32 chars. did:web is a hostname (any case),
-// an optional %3A-encoded port, then :-separated path parts that may hold
-// %XX escapes.
+// did:plc is 24 lowercase base32 chars. did:web is a hostname (any case;
+// dot-separated labels that neither start nor end with "-"), an optional
+// %3A-encoded port, then :-separated path parts that may hold %XX escapes.
 const DID_PLC = /^did:plc:[a-z2-7]{24}$/;
-const DID_WEB = /^did:web:[a-z0-9.-]+(%3a\d+)?(:([a-z0-9._~-]|%[0-9a-f]{2})+)*$/i;
+const HOST_LABEL = "[a-z0-9](?:[a-z0-9-]*[a-z0-9])?";
+const DID_WEB = new RegExp(`^did:web:${HOST_LABEL}(?:\\.${HOST_LABEL})*(%3a\\d+)?(:([a-z0-9._~-]|%[0-9a-f]{2})+)*$`, "i");
 const isDid = (did: string) => DID_PLC.test(did) || DID_WEB.test(did);
 
 type DeliverCtx = Pick<PluginContext, "settings" | "http" | "log">;
@@ -166,7 +167,14 @@ export function createComailDeliver(options: ComailOptions) {
 		}
 		const apiKey = (await ctx.settings.get<string>("apiKey"))?.trim();
 		const did = (await ctx.settings.get<string>("did"))?.trim();
-		if (!apiKey || !did || !ctx.http) {
+		if (!ctx.http) {
+			throw new ComailError(
+				"NOT_CONFIGURED",
+				"comail has no network access: grant the plugin the network:request capability",
+				true,
+			);
+		}
+		if (!apiKey || !did) {
 			throw new ComailError("NOT_CONFIGURED", "Set the comail API key and DID in the plugin settings", true);
 		}
 		// comail answers a malformed DID with 400 INVALID_REQUEST, which reads

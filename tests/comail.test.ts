@@ -141,13 +141,31 @@ describe("createComailDeliver (email:deliver hook)", () => {
 		expect(c.http.fetch).not.toHaveBeenCalled();
 	});
 
+	it("stops (retryable) and names the capability when ctx.http is missing", async () => {
+		const deliver = createComailDeliver({ from: "events@example.com" });
+		const c = { ...ctx({ apiKey: "k", did: "did:plc:ewvi7nxzyoun6zhxrhs64oiz" }, ok), http: undefined };
+		const err = await failure(deliver(event("gathering"), c as never));
+		expect(err).toMatchObject({ code: "NOT_CONFIGURED", retryable: true });
+		expect((err as Error).message).toMatch(/network:request/);
+	});
+
 	it("stops (retryable) on a malformed DID instead of letting comail refuse each recipient", async () => {
 		const deliver = createComailDeliver({ from: "events@example.com" });
 		const c = ctx({ apiKey: "k", did: "did:plc:not valid" }, ok);
 		expect(await failure(deliver(event("gathering"), c as never))).toMatchObject({ code: "NOT_CONFIGURED", retryable: true });
 		const upper = ctx({ apiKey: "k", did: "did:plc:EWVI7NXZYOUN6ZHXRHS64OIZ" }, ok);
 		expect(await failure(deliver(event("gathering"), upper as never))).toMatchObject({ code: "NOT_CONFIGURED" });
-		for (const did of ["did:web:mail.example.com", "did:web:Mail.Example.com", "did:web:example.com%3A8443:users:al%40ice"]) {
+		for (const did of ["did:web:.", "did:web:-", "did:web:example..com", "did:web:example.com.", "did:web:-example.com"]) {
+			const bad = ctx({ apiKey: "k", did }, ok);
+			expect(await failure(deliver(event("gathering"), bad as never)), did).toMatchObject({ code: "NOT_CONFIGURED" });
+			expect(bad.http.fetch).not.toHaveBeenCalled();
+		}
+		for (const did of [
+			"did:web:mail.example.com",
+			"did:web:Mail.Example.com",
+			"did:web:example.com%3A8443:users:al%40ice",
+			"did:web:localhost%3A8080",
+		]) {
 			const web = ctx({ apiKey: "k", did }, ok);
 			await deliver(event("gathering"), web as never);
 			expect(web.http.fetch).toHaveBeenCalledTimes(1);
