@@ -1,5 +1,5 @@
 {
-	"name": "@work-right/emdash-plugin-comail",
+	"name": "emdash-plugin-comail",
 	"version": "0.1.0",
 	"description": "comail.at email transport for EmDash: every plugin's ctx.email.send() goes out through comail",
 	"keywords": [

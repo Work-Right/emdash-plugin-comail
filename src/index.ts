@@ -46,7 +46,7 @@ export function comailEmail(options: ComailOptions): PluginDescriptor<ComailOpti
 	return {
 		id: PLUGIN_ID,
 		version: VERSION,
-		entrypoint: "@work-right/emdash-plugin-comail",
+		entrypoint: "emdash-plugin-comail",
 		format: "native",
 		options,
 		capabilities: [...CAPABILITIES],
