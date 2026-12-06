@@ -1,5 +1,13 @@
 [
   {
+    "hash": "8abc69dd08916d0d73209ef8de2c09ca8d321fa8",
+    "short_hash": "8abc69d",
+    "author": "Bryan Guffey",
+    "date": "2026-12-06T14:30:43-08:00",
+    "message": "fix: address pre-PR code review\n\n- did:web hosts must be well-formed labels (rejects did:web:., example..com)\n- a missing ctx.http names the network:request capability, not the settings\n- exports gains a \"default\" condition for non-import resolvers\n- release.yml refuses tags that aren't on main\n- README: release example uses a post-hand-publish version; BAD_RESPONSE\n  at 400/422 is documented as stopping the run\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
     "hash": "0731227db1e449aa00de81a7b5f035b28b65d1cf",
     "short_hash": "0731227",
     "author": "Bryan Guffey",

@@ -274,6 +274,17 @@
       "created_at": "2026-12-06T14:28:00.107886-08:00",
       "updated_at": "2026-12-06T14:28:00.107886-08:00",
       "metadata_json": "{\"branch\":\"sesh/let-s-make-sure-this-is-ready\",\"commit\":\"0731227\",\"confidence\":90}"
+    },
+    {
+      "id": 27,
+      "change_id": "d8adbb71-f657-48cc-a5fe-0aefdb089155",
+      "node_type": "outcome",
+      "title": "Code review nits fixed (did:web regex, http error, exports default, release main guard, docs)",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-06T14:30:49.958631-08:00",
+      "updated_at": "2026-12-06T14:30:49.958631-08:00",
+      "metadata_json": "{\"branch\":\"sesh/let-s-make-sure-this-is-ready\",\"commit\":\"8abc69d\",\"confidence\":90}"
     }
   ],
   "edges": [
@@ -584,6 +595,28 @@
       "weight": 1.0,
       "rationale": "implementation",
       "created_at": "2026-12-06T14:26:37.348815-08:00"
+    },
+    {
+      "id": 31,
+      "from_node_id": 25,
+      "to_node_id": 26,
+      "from_change_id": "05d5232e-3b3a-4362-809f-b768b765284b",
+      "to_change_id": "c74d7c48-2097-4f4a-bb7c-59845e6426af",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "result",
+      "created_at": "2026-12-06T14:31:00.258836-08:00"
+    },
+    {
+      "id": 32,
+      "from_node_id": 25,
+      "to_node_id": 27,
+      "from_change_id": "05d5232e-3b3a-4362-809f-b768b765284b",
+      "to_change_id": "d8adbb71-f657-48cc-a5fe-0aefdb089155",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "review fixes",
+      "created_at": "2026-12-06T14:31:00.263895-08:00"
     }
   ]
 }
