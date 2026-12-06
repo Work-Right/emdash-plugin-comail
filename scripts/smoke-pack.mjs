@@ -3,14 +3,16 @@
 // ESM, by package name, calling `createPlugin` (the native-format contract).
 // Run with `pnpm smoke`; CI runs it on every PR.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = resolve(import.meta.dirname, "..");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-// Inside the repo so `emdash` (a peer) resolves from the repo's node_modules.
-const scratch = mkdtempSync(join(root, ".smoke-"));
+// Under the repo's node_modules, so the peer (emdash) resolves from it, and a
+// run killed before the cleanup leaves nothing git can see.
+mkdirSync(join(root, "node_modules"), { recursive: true });
+const scratch = mkdtempSync(join(root, "node_modules", ".smoke-"));
 
 function fail(msg) {
 	console.error(`smoke: ${msg}`);
@@ -33,8 +35,20 @@ try {
 	mkdirSync(dest, { recursive: true });
 	execFileSync("tar", ["-xzf", filename, "-C", dest, "--strip-components=1"]);
 
-	const entry = join(dest, pkg.exports["."].import);
-	const mod = await import(pathToFileURL(entry).href);
+	// Import by package name from a module inside the scratch dir, so Node
+	// resolves through the installed package's "exports" like a site would.
+	// The scratch package.json matters: without it the probe sits in the
+	// repo's package scope, and Node's self-reference would load the repo's
+	// own dist/ instead of the tarball.
+	writeFileSync(join(scratch, "package.json"), `${JSON.stringify({ name: "smoke-site", private: true, type: "module" })}\n`);
+	const probe = join(scratch, "probe.mjs");
+	writeFileSync(
+		probe,
+		`export const resolved = import.meta.resolve(${JSON.stringify(pkg.name)});\n` +
+			`export const mod = await import(${JSON.stringify(pkg.name)});\n`,
+	);
+	const { resolved, mod } = await import(pathToFileURL(probe).href);
+	if (!fileURLToPath(resolved).startsWith(dest)) fail("the package resolved outside the installed tarball");
 
 	if (typeof mod.createPlugin !== "function") fail("createPlugin is not exported");
 	if (typeof mod.comailEmail !== "function") fail("comailEmail is not exported");

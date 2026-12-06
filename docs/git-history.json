@@ -1,5 +1,13 @@
 [
   {
+    "hash": "0702671ae97d97664bb48a20dcf0b438b1c06ef5",
+    "short_hash": "0702671",
+    "author": "Bryan Guffey",
+    "date": "2026-12-06T14:39:01-08:00",
+    "message": "fix: publish as unscoped emdash-plugin-comail\n\nnpm created the org as work--right, so the @work-right scope doesn't\nexist. Use the unscoped name, matching other EmDash plugins (emdash-smtp),\nand grant the org write access after the first publish.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 6
+  },
+  {
     "hash": "8abc69dd08916d0d73209ef8de2c09ca8d321fa8",
     "short_hash": "8abc69d",
     "author": "Bryan Guffey",
