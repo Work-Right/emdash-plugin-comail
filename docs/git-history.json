@@ -1,5 +1,29 @@
 [
   {
+    "hash": "8abc69dd08916d0d73209ef8de2c09ca8d321fa8",
+    "short_hash": "8abc69d",
+    "author": "Bryan Guffey",
+    "date": "2026-12-06T14:30:43-08:00",
+    "message": "fix: address pre-PR code review\n\n- did:web hosts must be well-formed labels (rejects did:web:., example..com)\n- a missing ctx.http names the network:request capability, not the settings\n- exports gains a \"default\" condition for non-import resolvers\n- release.yml refuses tags that aren't on main\n- README: release example uses a post-hand-publish version; BAD_RESPONSE\n  at 400/422 is documented as stopping the run\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
+    "hash": "0731227db1e449aa00de81a7b5f035b28b65d1cf",
+    "short_hash": "0731227",
+    "author": "Bryan Guffey",
+    "date": "2026-12-06T14:27:51-08:00",
+    "message": "feat: publish compiled dist with a pack smoke test and npm release workflow\n\nThe package exported raw src/index.ts, which Node can't load from\nnode_modules (no type stripping there, and ./comail.js only exists after\na build). Build with tsc to dist/, point exports/types at it, add npm\nmetadata, a smoke test that loads the packed tarball the way EmDash\nimports a native plugin, and a tag-triggered trusted-publishing release.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 12
+  },
+  {
+    "hash": "575bc2d010fe4db7269d33088e45018f18a004a5",
+    "short_hash": "575bc2d",
+    "author": "Bryan Guffey",
+    "date": "2026-12-05T12:22:54-08:00",
+    "message": "docs: backfill decision graph from branch history\n\nRebuild the deciduous graph (17 nodes) from the transport commits and\ncommit the generated git-history.json export and the chainlink CHANGELOG.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 3
+  },
+  {
     "hash": "92e5b38a61c31d602c519dfd162f1f6bca7c8531",
     "short_hash": "92e5b38",
     "author": "Bryan Guffey",
