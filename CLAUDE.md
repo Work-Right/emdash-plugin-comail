@@ -132,7 +132,7 @@ already set. `cf` caches account details in `.cloudflare/` (gitignored).
 
 ## What this project is
 
-`@work-right/emdash-plugin-comail` is a tiny **native** plugin for
+`emdash-plugin-comail` (npm, unscoped; owned by the `work--right` npm org) is a tiny **native** plugin for
 [EmDash CMS](https://github.com/emdash-cms/emdash). It registers an
 `email-transport` provider: an exclusive `email:deliver` hook that sends
 every EmDash email (auth mail, and any plugin's `ctx.email.send()`) through

@@ -7,7 +7,7 @@ describe("plugin wiring", () => {
 	it("describes an email transport for astro.config", () => {
 		expect(comailEmail({ from: "events@example.com" })).toMatchObject({
 			id: PLUGIN_ID,
-			entrypoint: "@work-right/emdash-plugin-comail",
+			entrypoint: "emdash-plugin-comail",
 			format: "native",
 			options: { from: "events@example.com" },
 			capabilities: ["hooks.email-transport:register", "network:request"],
