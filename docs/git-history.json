@@ -1,5 +1,13 @@
 [
   {
+    "hash": "575bc2d010fe4db7269d33088e45018f18a004a5",
+    "short_hash": "575bc2d",
+    "author": "Bryan Guffey",
+    "date": "2026-12-05T12:22:54-08:00",
+    "message": "docs: backfill decision graph from branch history\n\nRebuild the deciduous graph (17 nodes) from the transport commits and\ncommit the generated git-history.json export and the chainlink CHANGELOG.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 3
+  },
+  {
     "hash": "92e5b38a61c31d602c519dfd162f1f6bca7c8531",
     "short_hash": "92e5b38",
     "author": "Bryan Guffey",

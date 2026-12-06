@@ -6,9 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-06
+
 ### Added
+- comail.at `email:deliver` transport for EmDash, with `ComailError { code, retryable }` for bulk senders.
+- `comailEmail()` descriptor for `astro.config.mjs`; API key (encrypted) and DID as plugin settings.
+- Compiled `dist/` build with type declarations, a package smoke test, and a tag-triggered npm release workflow with provenance (#6).
 
 ### Fixed
+- A malformed DID setting stops the run (`NOT_CONFIGURED`) instead of failing each recipient.
 
 ### Changed
 - Audit project-template scaffold setup for emdash-plugin-comail (#2)

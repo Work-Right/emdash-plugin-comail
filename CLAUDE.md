@@ -166,8 +166,18 @@ The EmDash source is the API reference:
 ```
 pnpm test        # vitest
 pnpm typecheck   # tsc --noEmit
-# No deploy: published as an npm package.
+pnpm build       # tsc -p tsconfig.build.json → dist/
+pnpm smoke       # pack + load the tarball in plain Node
+# No deploy: a vX.Y.Z tag publishes to npm (release.yml). See README "Releasing".
 ```
+
+### Packaging
+
+- npm gets compiled `dist/` (plus `src/` for source maps), never raw `.ts`:
+  Node refuses to strip types under `node_modules`, and the `./comail.js`
+  specifiers only exist after the build. `pnpm smoke` guards this.
+- `VERSION` in `src/index.ts` must equal `package.json`'s version; a test
+  enforces it.
 
 ### Hot zones
 

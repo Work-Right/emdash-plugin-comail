@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import createPlugin, { comailEmail, PLUGIN_ID } from "../src/index.js";
+import pkg from "../package.json" with { type: "json" };
+import createPlugin, { comailEmail, PLUGIN_ID, VERSION } from "../src/index.js";
 
 describe("plugin wiring", () => {
 	it("describes an email transport for astro.config", () => {
@@ -16,6 +17,12 @@ describe("plugin wiring", () => {
 				did: expect.objectContaining({ type: "string" }),
 			},
 		});
+	});
+
+	it("reports the published package's name and version", () => {
+		const descriptor = comailEmail({ from: "events@example.com" });
+		expect(descriptor.entrypoint).toBe(pkg.name);
+		expect(VERSION).toBe(pkg.version);
 	});
 
 	it("rejects a display-name or invalid From at config time", () => {

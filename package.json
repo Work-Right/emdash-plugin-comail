@@ -2,19 +2,50 @@
 	"name": "@work-right/emdash-plugin-comail",
 	"version": "0.1.0",
 	"description": "comail.at email transport for EmDash: every plugin's ctx.email.send() goes out through comail",
+	"keywords": [
+		"emdash",
+		"emdash-plugin",
+		"email",
+		"email-transport",
+		"comail",
+		"atproto"
+	],
+	"homepage": "https://github.com/Work-Right/emdash-plugin-comail#readme",
+	"bugs": "https://github.com/Work-Right/emdash-plugin-comail/issues",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/Work-Right/emdash-plugin-comail.git"
+	},
+	"author": "Work-Right",
+	"license": "MIT",
 	"type": "module",
-	"main": "src/index.ts",
+	"sideEffects": false,
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
 	"exports": {
-		".": "./src/index.ts"
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		},
+		"./package.json": "./package.json"
 	},
 	"files": [
+		"dist",
 		"src"
 	],
-	"license": "MIT",
+	"engines": {
+		"node": ">=22.16"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
 	"packageManager": "pnpm@12.16.1",
 	"scripts": {
+		"build": "rm -rf dist && tsc -p tsconfig.build.json",
 		"test": "vitest run",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "tsc --noEmit",
+		"smoke": "node scripts/smoke-pack.mjs",
+		"prepack": "pnpm build"
 	},
 	"peerDependencies": {
 		"emdash": ">=1.7.0"

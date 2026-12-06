@@ -4,6 +4,12 @@ A [comail.at](https://comail.at) email transport for [EmDash CMS](https://github
 
 ## Install
 
+Requires EmDash 1.7 or later and Node 22.16 or later.
+
+```sh
+pnpm add @work-right/emdash-plugin-comail
+```
+
 ```js
 // astro.config.mjs
 import { comailEmail } from "@work-right/emdash-plugin-comail";
@@ -56,9 +62,22 @@ comail sends one recipient per message, so a message with `cc` is refused.
 
 ```sh
 pnpm install
-pnpm test
-pnpm typecheck
+pnpm test       # vitest
+pnpm typecheck  # tsc --noEmit
+pnpm build      # compile src/ to dist/
+pnpm smoke      # pack the tarball and load it in plain Node, as EmDash does
 ```
+
+## Releasing
+
+1. Bump `version` in `package.json` and `VERSION` in `src/index.ts` (a test fails if they differ), and move the `CHANGELOG.md` entries under the new version.
+2. Merge to `main`, then tag it: `git tag v0.1.0 && git push origin v0.1.0`.
+3. `.github/workflows/release.yml` checks the tag matches `package.json`, runs the tests and the smoke test, and publishes to npm with provenance.
+
+Publishing uses npm trusted publishing, so no npm token is stored in GitHub. One-time setup:
+- create the `work-right` organization on npmjs.com, so the `@work-right` scope exists;
+- publish the first version by hand (`npm login`, then `npm publish --access public`; `prepack` builds `dist/`), because trusted publishing is configured on an existing package;
+- on npmjs.com, open the package's **Settings → Trusted publishing**, and add GitHub Actions with repository `Work-Right/emdash-plugin-comail` and workflow `release.yml`.
 
 ## License
 
