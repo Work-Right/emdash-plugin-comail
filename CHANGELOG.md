@@ -6,8 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-### Changed
-- Published as the unscoped `emdash-plugin-comail`: the `@work-right` npm scope isn't available (#7).
+### Fixed
+- Release workflow: npm publish permission is limited to a job that installs no dependencies and publishes the already-tested tarball; prereleases go to the `next` tag (#8).
+- `pnpm smoke` resolves the package by name through its `exports` map, from an isolated scratch package, so a broken `exports` fails it (#8).
 
 ## [0.1.0] - 2026-12-06
 
@@ -20,4 +21,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - A malformed DID setting stops the run (`NOT_CONFIGURED`) instead of failing each recipient.
 
 ### Changed
+- Published as the unscoped `emdash-plugin-comail`: the `@work-right` npm scope isn't available (#7).
 - Audit project-template scaffold setup for emdash-plugin-comail (#2)

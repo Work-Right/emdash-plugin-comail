@@ -285,6 +285,28 @@
       "created_at": "2026-12-06T14:30:49.958631-08:00",
       "updated_at": "2026-12-06T14:30:49.958631-08:00",
       "metadata_json": "{\"branch\":\"sesh/let-s-make-sure-this-is-ready\",\"commit\":\"8abc69d\",\"confidence\":90}"
+    },
+    {
+      "id": 28,
+      "change_id": "ce8d30d0-a588-411f-bbaa-9182f986e280",
+      "node_type": "decision",
+      "title": "Publish unscoped as emdash-plugin-comail (npm org became work--right)",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-06T14:39:17.098242-08:00",
+      "updated_at": "2026-12-06T14:39:17.098242-08:00",
+      "metadata_json": "{\"branch\":\"fix/unscoped-npm-name\",\"commit\":\"0702671\",\"confidence\":90}"
+    },
+    {
+      "id": 29,
+      "change_id": "f9e7b93a-e2da-4902-8b58-ee57c87b33c3",
+      "node_type": "outcome",
+      "title": "emdash-plugin-comail 0.1.0 published to npm; org work--right:developers has write access; verified fresh install loads",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-06T15:10:25.456872-08:00",
+      "updated_at": "2026-12-06T15:10:25.456872-08:00",
+      "metadata_json": "{\"branch\":\"main\",\"confidence\":95}"
     }
   ],
   "edges": [
@@ -617,6 +639,28 @@
       "weight": 1.0,
       "rationale": "review fixes",
       "created_at": "2026-12-06T14:31:00.263895-08:00"
+    },
+    {
+      "id": 33,
+      "from_node_id": 20,
+      "to_node_id": 28,
+      "from_change_id": "061deed5-1173-478f-bf99-ec73dc9fba24",
+      "to_change_id": "ce8d30d0-a588-411f-bbaa-9182f986e280",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "npm scope unavailable",
+      "created_at": "2026-12-06T14:39:25.068869-08:00"
+    },
+    {
+      "id": 34,
+      "from_node_id": 28,
+      "to_node_id": 29,
+      "from_change_id": "ce8d30d0-a588-411f-bbaa-9182f986e280",
+      "to_change_id": "f9e7b93a-e2da-4902-8b58-ee57c87b33c3",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "published",
+      "created_at": "2026-12-06T15:10:26.734969-08:00"
     }
   ]
 }
