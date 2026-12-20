@@ -1,5 +1,13 @@
 [
   {
+    "hash": "0c03f925a4e002044d2d6d4db305696f91164487",
+    "short_hash": "0c03f92",
+    "author": "Bryan Guffey",
+    "date": "2026-12-06T15:55:06-08:00",
+    "message": "docs: move shipped #6/#7 changelog entries under 0.1.0\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 1
+  },
+  {
     "hash": "0702671ae97d97664bb48a20dcf0b438b1c06ef5",
     "short_hash": "0702671",
     "author": "Bryan Guffey",

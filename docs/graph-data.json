@@ -307,6 +307,28 @@
       "created_at": "2026-12-06T15:10:25.456872-08:00",
       "updated_at": "2026-12-06T15:10:25.456872-08:00",
       "metadata_json": "{\"branch\":\"main\",\"confidence\":95}"
+    },
+    {
+      "id": 30,
+      "change_id": "294d99a8-420a-4ef6-8c62-389aa92c3f2f",
+      "node_type": "action",
+      "title": "Port gathering release split + exports-resolving smoke test to comail",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-06T15:55:20.100087-08:00",
+      "updated_at": "2026-12-06T15:55:20.100087-08:00",
+      "metadata_json": "{\"branch\":\"fix/release-hardening\",\"commit\":\"0c03f92\",\"confidence\":90}"
+    },
+    {
+      "id": 31,
+      "change_id": "aa2c8d3f-5fe4-4049-a5d5-562a883dcc14",
+      "node_type": "outcome",
+      "title": "emdash-plugin-gathering 0.5.0 live on npm; fresh install loads server (38 routes) + admin entries",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-07T12:26:41.309698-08:00",
+      "updated_at": "2026-12-07T12:26:41.309698-08:00",
+      "metadata_json": "{\"branch\":\"fix/release-hardening\",\"confidence\":95}"
     }
   ],
   "edges": [
@@ -661,6 +683,28 @@
       "weight": 1.0,
       "rationale": "published",
       "created_at": "2026-12-06T15:10:26.734969-08:00"
+    },
+    {
+      "id": 35,
+      "from_node_id": 20,
+      "to_node_id": 30,
+      "from_change_id": "061deed5-1173-478f-bf99-ec73dc9fba24",
+      "to_change_id": "294d99a8-420a-4ef6-8c62-389aa92c3f2f",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "release hardening follow-up",
+      "created_at": "2026-12-06T15:55:21.786264-08:00"
+    },
+    {
+      "id": 36,
+      "from_node_id": 30,
+      "to_node_id": 31,
+      "from_change_id": "294d99a8-420a-4ef6-8c62-389aa92c3f2f",
+      "to_change_id": "aa2c8d3f-5fe4-4049-a5d5-562a883dcc14",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "follow-up publish verified",
+      "created_at": "2026-12-07T12:26:42.768317-08:00"
     }
   ]
 }
