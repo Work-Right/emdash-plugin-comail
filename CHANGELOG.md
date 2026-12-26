@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-## [0.2.0] - unreleased
+## [0.2.0] - 2026-12-26
 
 Sites on 0.1 have to change their config and re-enter two settings. See [Upgrading from 0.1](README.md#upgrading-from-01).
 

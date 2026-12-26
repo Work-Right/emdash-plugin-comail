@@ -50,9 +50,16 @@ EmDash barely checks these when you save them, so send a test email from **Setti
 
 **Your site can't send email between deploying 0.2 and saving the From address**, and that includes sign-in links. Before you deploy, make sure an admin is signed in or has a passkey.
 
-1. If you use emdash-plugin-gathering, update it to 0.6.0 or later first. With an older version, one refused address stops a whole broadcast when comail runs in `sandboxed`.
+1. If you use emdash-plugin-gathering, update it to 0.6.0 or later first: `pnpm add emdash-plugin-gathering@0.6.0`. With an older version, one refused address stops a whole broadcast when comail runs in `sandboxed`.
 2. Note the `from` and `categories` values in your `astro.config.mjs`.
-3. Update the package and change the config:
+3. Update the package. Name the version: `pnpm update` stays on 0.1.
+
+   ```sh
+   pnpm add emdash-plugin-comail@0.2.0
+   ```
+
+   New EmDash projects make pnpm wait a day before it installs a new release (`minimumReleaseAge` in `pnpm-workspace.yaml`). Until then this command fails with `ERR_PNPM_NO_MATURE_MATCHING_VERSION`, and `@latest` installs the old version without saying so. Wait a day, or add the package to `minimumReleaseAgeExclude`. The same goes for gathering.
+4. Change the config:
 
    ```diff
    -import { comailEmail } from "emdash-plugin-comail";
@@ -65,8 +72,9 @@ EmDash barely checks these when you save them, so send a test email from **Setti
    ```
 
    This keeps comail running where it did before. Use `sandboxed: [comail]` instead if your site has a sandbox runner.
-4. Deploy, then enter the From address and categories under **Admin → Plugins → comail**. Write `categories: { gathering: "broadcast" }` as `gathering: broadcast`.
-5. Send a test email from **Settings → Email**. It also checks the Categories lines.
+5. Deploy, then enter the From address and categories under **Admin → Plugins → comail**. Write `categories: { gathering: "broadcast" }` as `gathering: broadcast`.
+6. Send a test email from **Settings → Email**. It also checks the Categories lines. If it fails, EmDash's admin says only "Failed to send test email"; the reason is in your site's log, such as `Missing: From address`.
+7. If a gathering broadcast stopped with `NOT_CONFIGURED` in the meantime, use **Retry** on it.
 
 The package no longer exports `comailEmail`, `createPlugin` or `ComailError`.
 
@@ -109,9 +117,19 @@ pnpm smoke         # pack the tarball and load it in plain Node, as EmDash does
 Publishing uses npm trusted publishing, so no npm token is stored in GitHub. One-time setup:
 - publish the first version by hand (`npm login`, then `npm publish`; `prepack` builds `dist/`), because trusted publishing is configured on an existing package. Don't push a tag for that hand-published version: the workflow would fail trying to publish it again;
 - give the `work--right` npm org's developers team write access, so the package isn't tied to one account: `npm access grant read-write work--right:developers emdash-plugin-comail`;
-- on npmjs.com, open the package's **Settings → Trusted publishing**, and add GitHub Actions with repository `Work-Right/emdash-plugin-comail` and workflow `release.yml`.
+- on npmjs.com, open the package's **Settings → Trusted publishing**, and add GitHub Actions with these values. They're case-sensitive, and npm doesn't check them until a publish fails:
 
-The EmDash plugin registry is separate from npm, and comail isn't listed there yet. `publisher` in `emdash-plugin.jsonc` is a placeholder until the account that will own the listing is chosen.
+  | Field | Value |
+  |---|---|
+  | Organization or user | `Work-Right` |
+  | Repository | `emdash-plugin-comail` |
+  | Workflow filename | `release.yml` (not `.yaml`, and no path) |
+  | Environment name | leave empty |
+  | Allowed actions | allow `npm publish`; by default npm allows only `npm stage publish`, which the workflow doesn't use |
+
+  A new trusted publisher expires unless it publishes within 2 days, so add it just before a release. You can't edit one: delete it and add it again. See [npm's docs](https://docs.npmjs.com/trusted-publishers).
+
+The EmDash plugin registry is separate from npm, and comail isn't listed there yet. The listing will belong to the Atmosphere account in `publisher` in `emdash-plugin.jsonc`, [chaosgreml.in](https://bsky.app/profile/chaosgreml.in). `emdash-plugin publish` refuses any other account.
 
 ## License
 

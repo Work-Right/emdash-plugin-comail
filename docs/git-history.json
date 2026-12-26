@@ -1,5 +1,13 @@
 [
   {
+    "hash": "12db23f3610e8a7c5f2723d2e2bc15d6096c9f93",
+    "short_hash": "12db23f",
+    "author": "Bryan Guffey",
+    "date": "2026-12-25T21:27:42-08:00",
+    "message": "fix: handle a rejected recipient whose error isn't text (EPC-11)\n\nFrom code review: the key redaction made ComailError crash on it. Also\ncorrects what the README lists under NOT_CONFIGURED.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>",
+    "files_changed": 4
+  },
+  {
     "hash": "17f880737b3eef5ba0a75159e1c2bcb684087981",
     "short_hash": "17f8807",
     "author": "Bryan Guffey",
