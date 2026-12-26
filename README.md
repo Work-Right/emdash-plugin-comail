@@ -83,7 +83,7 @@ A failed send throws an error with a `code` and a `retryable` flag. EmDash's san
 | `retryable` | When |
 |---|---|
 | `true`: pause the whole run | Auth (401/403), rate limits (429), comail's `RATE_LIMITED`, `QUEUE_FULL`, `TEMPORARILY_UNAVAILABLE` and `INTERNAL_ERROR`, a sending domain whose DNS is wrong (`DKIM_DNS_MISMATCH`), any 5xx not listed below, any 4xx other than 400/422 (e.g. a moved API), `NETWORK`, `BAD_RESPONSE` (a non-JSON error body at any status, including 400/422: it didn't come from comail), `NOT_CONFIGURED` (missing key or DID, or a malformed DID), `TIMEOUT` |
-| `false`: this recipient only | `REJECTED` (comail refused the recipient, including a 500 whose body gives a permanent SMTP error for them), a 400/422 with a comail error body such as `INVALID_REQUEST` or `INVALID_RECIPIENT_DOMAIN`, `CC_UNSUPPORTED` |
+| `false`: this recipient only | `REJECTED` (comail refused the recipient, including a 500 whose body says the recipient is unknown or takes no mail), a 400/422 with a comail error body such as `INVALID_REQUEST` or `INVALID_RECIPIENT_DOMAIN`, `CC_UNSUPPORTED` |
 
 **Delivery unknown.** comail may already have accepted a message whose call timed out after 10 s (`TIMEOUT`). Resuming the run can then send that one message twice. A 2xx whose body can't be read, or that names no recipient, counts as delivered. That avoids duplicates, at the risk of missing a message comail silently dropped. It's logged as a warning.
 

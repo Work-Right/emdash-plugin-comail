@@ -1,5 +1,13 @@
 [
   {
+    "hash": "17f880737b3eef5ba0a75159e1c2bcb684087981",
+    "short_hash": "17f8807",
+    "author": "Bryan Guffey",
+    "date": "2026-12-25T21:19:56-08:00",
+    "message": "fix: read comail's refusals and DNS errors correctly (EPC-11)\n\nA 500 that names the refused recipient with a permanent SMTP error now\nfails that one recipient instead of stopping a broadcast. DKIM_DNS_MISMATCH\nand AUTH_REQUIRED stop it, since every recipient would fail.\n\nBoth follow comail's docs; neither reply has been seen for real. The 422\nINVALID_RECIPIENT_DOMAIN test uses a real reply.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>",
+    "files_changed": 5
+  },
+  {
     "hash": "0c03f925a4e002044d2d6d4db305696f91164487",
     "short_hash": "0c03f92",
     "author": "Bryan Guffey",

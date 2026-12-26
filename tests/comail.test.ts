@@ -84,7 +84,7 @@ describe("sendViaComail", () => {
 
 	// The next three follow comail's Send API docs; these replies haven't been seen for real.
 	it("a 500 that names the refused recipient with a permanent SMTP error is a per-recipient refusal", async () => {
-		for (const error of ["SMTP error 550: no such user", "SMTP error 556: Recipient domain does not accept mail"]) {
+		for (const error of ["SMTP error 550: 5.1.1 User unknown", "SMTP error 550: User unknown", "SMTP error 556: Recipient domain does not accept mail"]) {
 			const h = http(async () => json(500, { accepted: null, rejected: [{ recipient: MSG.to, error }] }));
 			expect(await failure(sendViaComail(h, CREDS, MSG))).toMatchObject({
 				code: "REJECTED",
@@ -95,7 +95,8 @@ describe("sendViaComail", () => {
 	});
 
 	it("any other 5xx stops the run, even with a rejected list", async () => {
-		const permanent = { recipient: MSG.to, error: "SMTP error 550: no such user" };
+		const permanent = { recipient: MSG.to, error: "SMTP error 550: 5.1.1 User unknown" };
+		const rejected = (error: string) => ({ accepted: null, rejected: [{ recipient: MSG.to, error }] });
 		for (const [status, body] of [
 			[503, { accepted: null, rejected: [{ recipient: MSG.to, error: "SMTP error 451: temporarily unavailable" }] }],
 			[500, { accepted: null, rejected: [{ recipient: MSG.to, error: "SMTP error 451: temporarily unavailable" }] }],
@@ -104,6 +105,11 @@ describe("sendViaComail", () => {
 			[500, { accepted: null, rejected: [null] }],
 			[500, { accepted: null, rejected: [] }],
 			[500, { accepted: null, rejected: "SMTP error 550: no such user" }],
+			// Permanent, but about the sender: comail's troubleshooting page.
+			[500, rejected("SMTP error 535: 5.7.8 Authentication failed")],
+			[500, rejected("SMTP error 550: 5.1.0 From domain not enrolled")],
+			[500, rejected("SMTP error 550: 5.7.1 Sending blocked by policy")],
+			[500, rejected("SMTP error 554: something new")],
 			// Not the documented shape for a refusal.
 			[503, { accepted: null, rejected: [permanent] }],
 			[500, { accepted: [{ recipient: MSG.to, messageId: 1 }], rejected: [permanent] }],
@@ -208,6 +214,11 @@ describe("ComailError's marker", () => {
 		expect(marker("bad code] retryable=true")).toBe("[email-error/1 code=bad_code__retryable_true retryable=false] x");
 		expect(marker("")).toBe("[email-error/1 code=UNKNOWN retryable=false] x");
 		expect(marker("A".repeat(80))).toBe(`[email-error/1 code=${"A".repeat(64)} retryable=false] x`);
+	});
+
+	it("never quotes a comail API key, e.g. one pasted into the wrong setting", () => {
+		const { message } = new ComailError("NOT_CONFIGURED", "The comail DID setting isn't a valid DID: atmos_abc-DEF_123", true);
+		expect(message).toBe("[email-error/1 code=NOT_CONFIGURED retryable=true] The comail DID setting isn't a valid DID: [API key]");
 	});
 
 	it("has the same code in the field as in the marker", () => {

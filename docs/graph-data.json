@@ -428,6 +428,17 @@
       "created_at": "2026-12-25T18:55:26.036547-08:00",
       "updated_at": "2026-12-25T18:55:26.036547-08:00",
       "metadata_json": "{\"branch\":\"feat/EPC-11-sandboxed-comail\",\"confidence\":95}"
+    },
+    {
+      "id": 41,
+      "change_id": "b21fa5ac-db6e-4ba6-8ed6-f04367ef2d00",
+      "node_type": "action",
+      "title": "Fix comail reply reading: 500 with permanent rejection fails one recipient; DKIM_DNS_MISMATCH/AUTH_REQUIRED stop a run",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-25T21:19:59.083528-08:00",
+      "updated_at": "2026-12-25T21:19:59.083528-08:00",
+      "metadata_json": "{\"branch\":\"feat/EPC-11-sandboxed-comail\",\"commit\":\"17f8807\",\"confidence\":85}"
     }
   ],
   "edges": [

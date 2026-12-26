@@ -43,7 +43,10 @@ export class ComailError extends Error {
 	constructor(code: string, message: string, retryable: boolean) {
 		// comail picks some of these codes, so keep them inside the format.
 		const safeCode = code.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 64) || "UNKNOWN";
-		super(`[email-error/1 code=${safeCode} retryable=${retryable}] ${message}`);
+		// EmDash logs these, and some quote a setting: a key pasted into the
+		// wrong field must not end up there.
+		const safeMessage = message.replace(/atmos_[\w-]+/gi, "[API key]");
+		super(`[email-error/1 code=${safeCode} retryable=${retryable}] ${safeMessage}`);
 		this.code = safeCode;
 		this.retryable = retryable;
 	}
@@ -83,6 +86,13 @@ const STOP_CODES = new Set([
 ]);
 
 /**
+ * Permanent SMTP errors that are about the recipient: no such user, or a
+ * domain that takes no mail. Others (535, 550 5.1.0, 550 5.7.1) mean comail
+ * won't send for this account or domain at all.
+ */
+const RECIPIENT_REFUSED = /^SMTP error (?:556\b|5\d\d\b.*(?:\b5\.1\.(?:1|10)\b|\buser unknown\b))/i;
+
+/**
  * The recipient's error, if this is comail refusing the one recipient for
  * good. Its docs answer that with a 500, no top-level code, and
  * `{ accepted: null, rejected: [{ error: "SMTP error 550: …" }] }`. Anything
@@ -92,7 +102,7 @@ function permanentRefusal(status: number, body: unknown): string | null {
 	const b = (body ?? {}) as { accepted?: unknown[] | null; rejected?: unknown; code?: unknown };
 	if (status !== 500 || b.code != null || b.accepted?.length || !Array.isArray(b.rejected)) return null;
 	const error = (b.rejected[0] as { error?: unknown } | null | undefined)?.error;
-	return typeof error === "string" && /^SMTP error 5\d\d\b/.test(error) ? error : null;
+	return typeof error === "string" && RECIPIENT_REFUSED.test(error) ? error : null;
 }
 
 /** Returned when comail took the message (2xx) but its body named no id. */

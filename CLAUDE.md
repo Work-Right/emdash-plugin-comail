@@ -225,7 +225,9 @@ pnpm smoke         # pack + load the tarball in plain Node
   - `retryable: false` is only for refusals of this one message:
     `REJECTED`, and 400/422 errors such as `INVALID_REQUEST`.
   - **A 5xx is a refusal only when the body says so**: a 500 with no code,
-    and a `rejected` entry reading `SMTP error 5xx`. This and
+    and a `rejected` entry saying the recipient is unknown or takes no mail
+    (`RECIPIENT_REFUSED`). Other permanent SMTP errors can mean the account
+    or domain is blocked, so they stop the run. This and
     `DKIM_DNS_MISMATCH` (a 422 that stops the run) come from comail's docs;
     neither has been seen for real. `INVALID_RECIPIENT_DOMAIN` has (send to
     `nobody@example.com`; comail queues nothing). Never test with other
