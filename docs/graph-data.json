@@ -439,6 +439,39 @@
       "created_at": "2026-12-25T21:19:59.083528-08:00",
       "updated_at": "2026-12-25T21:19:59.083528-08:00",
       "metadata_json": "{\"branch\":\"feat/EPC-11-sandboxed-comail\",\"commit\":\"17f8807\",\"confidence\":85}"
+    },
+    {
+      "id": 42,
+      "change_id": "4e7e8e4d-6f2a-4a35-a3fb-6fa45ca215a4",
+      "node_type": "outcome",
+      "title": "Real Cloudflare test passed on 12db23f: broadcast skipped one refused recipient and continued; temp site deleted",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-25T21:30:21.713056-08:00",
+      "updated_at": "2026-12-25T21:30:21.713056-08:00",
+      "metadata_json": "{\"branch\":\"feat/EPC-11-sandboxed-comail\",\"commit\":\"12db23f\",\"confidence\":95}"
+    },
+    {
+      "id": 43,
+      "change_id": "e7f6aaba-3821-4281-a53d-4f0a31ea0b1a",
+      "node_type": "action",
+      "title": "Test 0.1 upgrade locally and prepare the 0.2.0 release (EPC-11)",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-25T22:59:32.975001-08:00",
+      "updated_at": "2026-12-25T22:59:32.975001-08:00",
+      "metadata_json": "{\"branch\":\"chore/EPC-11-release-0.2.0\",\"confidence\":90}"
+    },
+    {
+      "id": 44,
+      "change_id": "820f1f76-5492-4e4d-86b4-7d5e37c89863",
+      "node_type": "outcome",
+      "title": "0.1 to 0.2.0 upgrade works in plugins and sandboxed: key, DID and provider kept; notes now pin the version because pnpm's release-age limit silently keeps 0.1",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-25T22:59:32.988431-08:00",
+      "updated_at": "2026-12-25T22:59:32.988431-08:00",
+      "metadata_json": "{\"branch\":\"chore/EPC-11-release-0.2.0\",\"confidence\":95}"
     }
   ],
   "edges": [
@@ -903,6 +936,50 @@
       "weight": 1.0,
       "rationale": "Verified in live sandboxes",
       "created_at": "2026-12-25T18:55:26.043753-08:00"
+    },
+    {
+      "id": 45,
+      "from_node_id": 40,
+      "to_node_id": 41,
+      "from_change_id": "1ced3bc0-8ccf-47bd-bb6d-dcd4dbf9ab52",
+      "to_change_id": "b21fa5ac-db6e-4ba6-8ed6-f04367ef2d00",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Fixes found during the real Cloudflare test",
+      "created_at": "2026-12-25T21:30:21.719938-08:00"
+    },
+    {
+      "id": 46,
+      "from_node_id": 41,
+      "to_node_id": 42,
+      "from_change_id": "b21fa5ac-db6e-4ba6-8ed6-f04367ef2d00",
+      "to_change_id": "4e7e8e4d-6f2a-4a35-a3fb-6fa45ca215a4",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Verified by real sends",
+      "created_at": "2026-12-25T21:30:21.727363-08:00"
+    },
+    {
+      "id": 47,
+      "from_node_id": 42,
+      "to_node_id": 43,
+      "from_change_id": "4e7e8e4d-6f2a-4a35-a3fb-6fa45ca215a4",
+      "to_change_id": "e7f6aaba-3821-4281-a53d-4f0a31ea0b1a",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Next release step",
+      "created_at": "2026-12-25T22:59:36.958636-08:00"
+    },
+    {
+      "id": 48,
+      "from_node_id": 43,
+      "to_node_id": 44,
+      "from_change_id": "e7f6aaba-3821-4281-a53d-4f0a31ea0b1a",
+      "to_change_id": "820f1f76-5492-4e4d-86b4-7d5e37c89863",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Test results",
+      "created_at": "2026-12-25T22:59:36.966201-08:00"
     }
   ]
 }

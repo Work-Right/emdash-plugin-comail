@@ -3,10 +3,10 @@
 
 	// The slug is the plugin id. Sites keep their settings under it: don't change it.
 	"slug": "comail",
-	// PLACEHOLDER. The Atmosphere account that will own the registry listing
-	// isn't chosen yet (EPC-11). `emdash-plugin publish` refuses to publish
-	// while this doesn't match the signed-in account. npm doesn't use it.
-	"publisher": "publisher-not-chosen.invalid",
+	// The Atmosphere account that owns the registry listing: chaosgreml.in.
+	// A DID, so a handle change doesn't break it. `emdash-plugin publish`
+	// refuses to publish from any other account. npm doesn't use it.
+	"publisher": "did:plc:h3wpawnrlptr4534chevddo6",
 
 	"name": "comail",
 	"description": "Sends all of your site's email through comail.at.",

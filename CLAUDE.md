@@ -203,8 +203,8 @@ pnpm smoke         # pack + load the tarball in plain Node
   an isolate without the package.
 - The slug `comail` is the plugin id, and sites' settings and provider
   choice are stored under it. Never change it.
-- `publisher` in `emdash-plugin.jsonc` is a placeholder. Bryan chooses the
-  Atmosphere account before anything goes to the plugin registry.
+- `publisher` in `emdash-plugin.jsonc` is the DID of chaosgreml.in, the
+  Atmosphere account Bryan chose to own the registry listing.
 
 ### Hot zones
 
