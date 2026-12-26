@@ -202,6 +202,14 @@ describe("categoryFor", () => {
 		}
 	});
 
+	it("two categories for one source are a mistake; the same line twice isn't", () => {
+		const twice = "gathering: bulk\nsystem: verification\ngathering: broadcast";
+		expect(() => categoryFor(twice, "gathering")).toThrow(/"gathering: broadcast"/);
+		expect(() => categoryFor(twice, "admin")).toThrow(/"gathering: broadcast"/);
+		expect(categoryFor(twice, "system")).toBe("verification");
+		expect(categoryFor("x: bulk\nx: bulk", "x")).toBe("bulk");
+	});
+
 	it("the test email reports every mistake", () => {
 		expect(() => categoryFor(setting, "admin")).toThrow(/"typo: brodcast", "empty:", "bare"/);
 		expect(() => categoryFor("gathering broadcast now", "admin")).toThrow(/gathering broadcast now/);

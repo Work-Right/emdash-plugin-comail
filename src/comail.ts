@@ -205,7 +205,9 @@ export function parseCategories(setting: string): { categories: Map<string, Emai
 		if (!/[^\s{}]/.test(entry)) continue;
 		const [source, value, ...rest] = entry.toLowerCase().match(/[a-z0-9@][a-z0-9_@/.-]*/g) ?? [];
 		const category = CATEGORIES.find((c) => c === value);
-		if (source && category && rest.length === 0) categories.set(source, category);
+		// Two different categories for one source: neither is safe to pick.
+		const conflict = source !== undefined && (categories.get(source) ?? category) !== category;
+		if (source && category && rest.length === 0 && !conflict) categories.set(source, category);
 		else invalid.push({ ...(source ? { source } : {}), entry });
 	}
 	return { categories, invalid };
