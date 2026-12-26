@@ -74,6 +74,59 @@ describe("sendViaComail", () => {
 		}
 	});
 
+	// comail's real reply to a send to nobody@example.com (2026-12-26).
+	it("a recipient domain that takes no mail is a per-recipient refusal", async () => {
+		const h = http(async () =>
+			json(422, { error: "SMTP error 556: Recipient domain does not accept mail", code: "INVALID_RECIPIENT_DOMAIN" }),
+		);
+		expect(await failure(sendViaComail(h, CREDS, MSG))).toMatchObject({ code: "INVALID_RECIPIENT_DOMAIN", retryable: false });
+	});
+
+	// The next three follow comail's Send API docs; these replies haven't been seen for real.
+	it("a 500 that names the refused recipient with a permanent SMTP error is a per-recipient refusal", async () => {
+		for (const error of ["SMTP error 550: no such user", "SMTP error 556: Recipient domain does not accept mail"]) {
+			const h = http(async () => json(500, { accepted: null, rejected: [{ recipient: MSG.to, error }] }));
+			expect(await failure(sendViaComail(h, CREDS, MSG))).toMatchObject({
+				code: "REJECTED",
+				retryable: false,
+				message: `[email-error/1 code=REJECTED retryable=false] ${error}`,
+			});
+		}
+	});
+
+	it("any other 5xx stops the run, even with a rejected list", async () => {
+		const permanent = { recipient: MSG.to, error: "SMTP error 550: no such user" };
+		for (const [status, body] of [
+			[503, { accepted: null, rejected: [{ recipient: MSG.to, error: "SMTP error 451: temporarily unavailable" }] }],
+			[500, { accepted: null, rejected: [{ recipient: MSG.to, error: "SMTP error 451: temporarily unavailable" }] }],
+			[500, { accepted: null, rejected: [{ recipient: MSG.to, error: "internal error 550" }] }],
+			[500, { accepted: null, rejected: [{ recipient: MSG.to }] }],
+			[500, { accepted: null, rejected: [null] }],
+			[500, { accepted: null, rejected: [] }],
+			[500, { accepted: null, rejected: "SMTP error 550: no such user" }],
+			// Not the documented shape for a refusal.
+			[503, { accepted: null, rejected: [permanent] }],
+			[500, { accepted: [{ recipient: MSG.to, messageId: 1 }], rejected: [permanent] }],
+			[500, { error: "SMTP error 550: x", code: "INTERNAL_ERROR", rejected: [permanent] }],
+			[500, null],
+		] as const) {
+			const h = http(async () => json(status, body));
+			expect(await failure(sendViaComail(h, CREDS, MSG)), JSON.stringify(body)).toMatchObject({ retryable: true });
+		}
+	});
+
+	it("a sending-domain or account setup problem stops the run, even as a 400 or 422", async () => {
+		for (const [status, code] of [
+			[422, "DKIM_DNS_MISMATCH"],
+			[400, "AUTH_REQUIRED"],
+			[403, "DOMAIN_CONTROL_INVALID"],
+			[503, "DOMAIN_CONTROL_UNAVAILABLE"],
+		] as const) {
+			const h = http(async () => json(status, { error: "x", code }));
+			expect(await failure(sendViaComail(h, CREDS, MSG))).toMatchObject({ code, retryable: true });
+		}
+	});
+
 	it("network errors and non-JSON error bodies are retryable", async () => {
 		const net = http(async () => {
 			throw new TypeError("fetch failed");

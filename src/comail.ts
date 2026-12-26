@@ -69,7 +69,31 @@ export interface HttpLike {
 	fetch(url: string, init?: RequestInit): Promise<Response>;
 }
 
-const RETRYABLE_CODES = new Set(["RATE_LIMITED", "QUEUE_FULL", "TEMPORARILY_UNAVAILABLE", "INTERNAL_ERROR"]);
+/**
+ * comail codes that stop a run even on a 400 or 422: trouble at comail, or
+ * with the account or sending domain, that would fail every recipient.
+ */
+const STOP_CODES = new Set([
+	"RATE_LIMITED",
+	"QUEUE_FULL",
+	"TEMPORARILY_UNAVAILABLE",
+	"INTERNAL_ERROR",
+	"AUTH_REQUIRED",
+	"DKIM_DNS_MISMATCH",
+]);
+
+/**
+ * The recipient's error, if this is comail refusing the one recipient for
+ * good. Its docs answer that with a 500, no top-level code, and
+ * `{ accepted: null, rejected: [{ error: "SMTP error 550: …" }] }`. Anything
+ * less clear counts as an outage, so a run stops instead of failing everyone.
+ */
+function permanentRefusal(status: number, body: unknown): string | null {
+	const b = (body ?? {}) as { accepted?: unknown[] | null; rejected?: unknown; code?: unknown };
+	if (status !== 500 || b.code != null || b.accepted?.length || !Array.isArray(b.rejected)) return null;
+	const error = (b.rejected[0] as { error?: unknown } | null | undefined)?.error;
+	return typeof error === "string" && /^SMTP error 5\d\d\b/.test(error) ? error : null;
+}
 
 /** Returned when comail took the message (2xx) but its body named no id. */
 export const UNKNOWN_MESSAGE_ID = "unknown";
@@ -86,7 +110,9 @@ export const SEND_TIMEOUT_MS = 10_000;
  *   make a resumed broadcast send the mail twice. Only an explicit
  *   `rejected` entry is a refusal.
  * - 400 / 422: this message or recipient is refused (`retryable: false`),
- *   unless the code is one of comail's transient ones.
+ *   unless the code is one of STOP_CODES.
+ * - 500 whose body names the recipient with a permanent SMTP error: also a
+ *   refusal of this recipient.
  * - Any other status (401/403 auth, 404/405/410 a moved API, 408/425/429,
  *   5xx): stop the run (`retryable: true`).
  * - Network error: retryable. A timeout is `TIMEOUT`: also retryable, but
@@ -169,10 +195,12 @@ async function exchange(
 	}
 
 	if (!parsed) throw new ComailError("BAD_RESPONSE", `HTTP ${res.status} with a non-JSON body`, true);
+	const refusal = permanentRefusal(res.status, body);
+	if (refusal) throw new ComailError("REJECTED", refusal, false);
 	const err = (body ?? {}) as { error?: unknown; code?: unknown };
 	const code = typeof err.code === "string" ? err.code : `HTTP_${res.status}`;
 	const message = typeof err.error === "string" ? err.error : `comail returned HTTP ${res.status}`;
-	const perMessage = (res.status === 400 || res.status === 422) && !RETRYABLE_CODES.has(code);
+	const perMessage = (res.status === 400 || res.status === 422) && !STOP_CODES.has(code);
 	throw new ComailError(code, message, !perMessage);
 }
 

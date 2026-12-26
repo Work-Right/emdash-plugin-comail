@@ -224,6 +224,12 @@ pnpm smoke         # pack + load the tarball in plain Node
     either.
   - `retryable: false` is only for refusals of this one message:
     `REJECTED`, and 400/422 errors such as `INVALID_REQUEST`.
+  - **A 5xx is a refusal only when the body says so**: a 500 with no code,
+    and a `rejected` entry reading `SMTP error 5xx`. This and
+    `DKIM_DNS_MISMATCH` (a 422 that stops the run) come from comail's docs;
+    neither has been seen for real. `INVALID_RECIPIENT_DOMAIN` has (send to
+    `nobody@example.com`; comail queues nothing). Never test with other
+    undeliverable addresses: comail accepts them and they bounce.
   - **Duplicates beat silence, except here.** A 2xx is always delivered,
     even with an unreadable body: calling it a failure makes a resumed
     broadcast send it twice. `TIMEOUT` is the one case where delivery is
