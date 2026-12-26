@@ -1,43 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import pkg from "../package.json" with { type: "json" };
-import createPlugin, { comailEmail, PLUGIN_ID, VERSION } from "../src/index.js";
+import plugin from "../src/plugin.js";
+import { SEND_TIMEOUT_MS } from "../src/comail.js";
 
-describe("plugin wiring", () => {
-	it("describes an email transport for astro.config", () => {
-		expect(comailEmail({ from: "events@example.com" })).toMatchObject({
-			id: PLUGIN_ID,
-			entrypoint: "emdash-plugin-comail",
-			format: "native",
-			options: { from: "events@example.com" },
-			capabilities: ["hooks.email-transport:register", "network:request"],
-			allowedHosts: ["smtp.atmos.email"],
-			settingsSchema: {
-				apiKey: expect.objectContaining({ type: "secret" }),
-				did: expect.objectContaining({ type: "string" }),
-			},
-		});
-	});
-
-	it("reports the published package's name and version", () => {
-		const descriptor = comailEmail({ from: "events@example.com" });
-		expect(descriptor.entrypoint).toBe(pkg.name);
-		expect(VERSION).toBe(pkg.version);
-	});
-
-	it("rejects a display-name or invalid From at config time", () => {
-		expect(() => comailEmail({ from: "Events <events@example.com>" })).toThrow(/bare address/);
-		expect(() => comailEmail({ from: "nope" })).toThrow(/bare address/);
-	});
-
-	it("registers an exclusive email:deliver hook", () => {
-		const plugin = createPlugin({ from: "events@example.com" }) as unknown as {
-			id: string;
-			hooks: Record<string, { exclusive?: boolean; handler: unknown }>;
-			admin: { settingsSchema: Record<string, { type: string }> };
-		};
-		expect(plugin.id).toBe(PLUGIN_ID);
-		expect(plugin.hooks["email:deliver"]).toMatchObject({ exclusive: true, timeout: 15_000, handler: expect.any(Function) });
-		expect(plugin.admin.settingsSchema.apiKey!.type).toBe("secret");
+describe("plugin definition", () => {
+	it("registers only an exclusive email:deliver hook that outlasts the send timeout", () => {
+		expect(Object.keys(plugin.hooks ?? {})).toEqual(["email:deliver"]);
+		expect(plugin.routes).toBeUndefined();
+		const hook = plugin.hooks!["email:deliver"] as { exclusive?: boolean; timeout?: number };
+		expect(hook.exclusive).toBe(true);
+		expect(hook.timeout).toBeGreaterThan(SEND_TIMEOUT_MS);
 	});
 });

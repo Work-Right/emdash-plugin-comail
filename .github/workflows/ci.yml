@@ -38,7 +38,11 @@ jobs:
       - name: Tests (vitest)
         run: pnpm test
 
+      # The manifest, and the registry's size and import rules for the bundle.
+      - name: Validate the plugin
+        run: pnpm run validate
+
       # Packs the tarball npm would publish and loads it in plain Node, the
-      # way EmDash's virtual module imports a native plugin's createPlugin.
+      # way an EmDash site does.
       - name: Package smoke test
         run: pnpm smoke

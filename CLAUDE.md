@@ -149,7 +149,7 @@ already set. `cf` caches account details in `.cloudflare/` (gitignored).
 
 ## What this project is
 
-`emdash-plugin-comail` (npm, unscoped; owned by the `work--right` npm org) is a tiny **native** plugin for
+`emdash-plugin-comail` (npm, unscoped; owned by the `work--right` npm org) is a tiny **sandboxed** plugin for
 [EmDash CMS](https://github.com/emdash-cms/emdash). It registers an
 `email-transport` provider: an exclusive `email:deliver` hook that sends
 every EmDash email (auth mail, and any plugin's `ctx.email.send()`) through
@@ -162,14 +162,20 @@ every EmDash email (auth mail, and any plugin's `ctx.email.send()`) through
 - `src/comail.ts`:
   - `sendViaComail(http, creds, msg)` is one POST to
     `https://smtp.atmos.email/v1/send`, with `Authorization: Bearer <key>`
-    and `X-Atmos-DID`. It throws `ComailError { code, retryable }`.
-  - `createComailDeliver(options)` builds the hook handler.
-- `src/index.ts`:
-  - `comailEmail(options)` returns the descriptor for `astro.config.mjs`;
-  - `createPlugin(options)` returns the `definePlugin` result;
-  - `SETTINGS_SCHEMA` holds the API key (`secret`) and the DID (`string`).
-- The From address and per-source categories are **options**. The API key
-  and DID are **settings**, so the key is encrypted at rest.
+    and `X-Atmos-DID`. It throws `ComailError { code, retryable }`, and
+    keeps its own 10 s deadline.
+  - `deliver` is the hook handler. It reads the settings on every send.
+- `src/plugin.ts` default-exports the plugin (`SandboxedPlugin`): one
+  exclusive `email:deliver` hook, no routes.
+- `emdash-plugin.jsonc` holds the identity, capabilities, allowed host and
+  settings schema. EmDash builds the settings form from that schema.
+- `emdash-plugin build` turns these into `dist/index.mjs` (the descriptor
+  sites import), `dist/plugin.mjs` (the code that runs) and
+  `dist/manifest.json`.
+- Sites run it under `sandboxed: []` (isolated) or `plugins: []` (in the
+  site's process). Both have to work. See ADR 0002.
+- All configuration is **settings**: API key (encrypted), DID, From
+  address, categories. A sandboxed plugin can't take options.
 
 ## How to work on this
 
@@ -181,32 +187,51 @@ The EmDash source is the API reference:
 ### Quick reference
 
 ```
-pnpm test        # vitest
-pnpm typecheck   # tsc --noEmit
-pnpm build       # tsc -p tsconfig.build.json → dist/
-pnpm smoke       # pack + load the tarball in plain Node
+pnpm test          # vitest: "unit" (Node) and "sandbox" (EmDash's Cloudflare runner)
+pnpm typecheck     # tsc --noEmit
+pnpm build         # emdash-plugin build → dist/
+pnpm run validate  # manifest + registry bundle rules
+pnpm smoke         # pack + load the tarball in plain Node
 # No deploy: a vX.Y.Z tag publishes to npm (release.yml). See README "Releasing".
 ```
 
 ### Packaging
 
-- npm gets compiled `dist/` (plus `src/` for source maps), never raw `.ts`:
-  Node refuses to strip types under `node_modules`, and the `./comail.js`
-  specifiers only exist after the build. `pnpm smoke` guards this.
-- `VERSION` in `src/index.ts` must equal `package.json`'s version; a test
-  enforces it.
+- npm gets `dist/` and `emdash-plugin.jsonc`, no `src/`.
+- The version lives only in `package.json`; the build copies it.
+- `src/plugin.ts` may only `import type` from `emdash`: the bundle runs in
+  an isolate without the package.
+- The slug `comail` is the plugin id, and sites' settings and provider
+  choice are stored under it. Never change it.
+- `publisher` in `emdash-plugin.jsonc` is a placeholder. Bryan chooses the
+  Atmosphere account before anything goes to the plugin registry.
 
 ### Hot zones
 
+- **The error marker.** EmDash's sandboxes pass on an error's message but
+  drop `code` and `retryable`. So `ComailError` puts
+  `[email-error/1 code=… retryable=…] ` first in every message, and
+  gathering (0.6.0+) reads it back. The format is shared: gathering's
+  README documents it and EPC-11 has the spec. Don't change it, or the
+  class name `ComailError`, without changing gathering first.
+  `tests/sandbox/` holds a copy of gathering's pattern.
 - **The `retryable` contract.** Callers (gathering's broadcast runner)
-  read `code` and `retryable` off the thrown error. EmDash's pipeline
-  rethrows the provider's own error object, so these fields survive.
+  act on `code` and `retryable`, from the fields in-process or from the
+  marker in a sandbox.
   - `retryable: true` means **stop the run**. It covers rate limits,
     outages, network errors, `TIMEOUT`, and also auth errors, unknown 4xx
     and missing settings, because no other recipient would get through
     either.
   - `retryable: false` is only for refusals of this one message:
     `REJECTED`, and 400/422 errors such as `INVALID_REQUEST`.
+  - **A 5xx is a refusal only when the body says so**: a 500 with no code,
+    and a `rejected` entry saying the recipient is unknown or takes no mail
+    (`RECIPIENT_REFUSED`). Other permanent SMTP errors can mean the account
+    or domain is blocked, so they stop the run. This and
+    `DKIM_DNS_MISMATCH` (a 422 that stops the run) come from comail's docs;
+    neither has been seen for real. `INVALID_RECIPIENT_DOMAIN` has (send to
+    `nobody@example.com`; comail queues nothing). Never test with other
+    undeliverable addresses: comail accepts them and they bounce.
   - **Duplicates beat silence, except here.** A 2xx is always delivered,
     even with an unreadable body: calling it a failure makes a resumed
     broadcast send it twice. `TIMEOUT` is the one case where delivery is
@@ -215,10 +240,14 @@ pnpm smoke       # pack + load the tarball in plain Node
     That's why the handler validates the DID first and throws a retryable
     `NOT_CONFIGURED` instead (found in an end-to-end run). Catch other
     configuration errors before the request in the same way.
-- **Bare From only.** comail rejects `Name <addr>`, and `comailEmail()`
-  refuses it at config time.
-- **Hook timeout.** The hook timeout is 15 s, above the 10 s fetch timeout.
-  A hook timeout would surface as a generic error with no code.
+- **Bare From only.** comail rejects `Name <addr>`. EmDash's form only
+  checks for an "@", so `deliver` refuses it as `NOT_CONFIGURED`.
+- **A bad category stops only its own source**, so a typo in a plugin's
+  line can't stop sign-in mail. EmDash's test email (source `admin`) fails
+  on any bad line, so it doubles as the settings check.
+- **Timeouts.** The sandboxes ignore `signal`, so the 10 s limit is a race
+  in `sendViaComail`. The hook timeout is 15 s, above it: a hook timeout
+  would surface as a generic error with no code.
 - **Upstream EmDash contributions go through Bryan.** EmDash's AI policy
   forbids agents from opening PRs, issues or discussion comments there.
 

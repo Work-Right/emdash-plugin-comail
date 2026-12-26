@@ -1,0 +1,5 @@
+# workerd runs the sandbox tests; its install script fetches the binary.
+allowBuilds:
+  workerd: true
+  # Prebuilt binaries arrive as optional dependencies; the script isn't needed.
+  esbuild: false
