@@ -142,7 +142,8 @@ async function exchange(
 		]);
 	} catch (e) {
 		if (e instanceof ComailError) throw e;
-		throw new ComailError("NETWORK", String(e), true);
+		// The text can end up in logs, and some runtimes quote a bad header value.
+		throw new ComailError("NETWORK", String(e).replaceAll(creds.apiKey, "[API key]"), true);
 	}
 
 	// The status is known from here on, so a body that stalls past the
@@ -175,35 +176,59 @@ async function exchange(
 	throw new ComailError(code, message, !perMessage);
 }
 
-/** comail refuses `Name <addr>`, so the From setting must be the address alone. */
-const BARE_ADDRESS = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+/**
+ * The From setting must be a plain address: comail refuses `Name <addr>`.
+ * Strict about stray punctuation (`a@example.com,`, `mailto:a@example.com`),
+ * because comail would refuse every recipient over it, one by one.
+ */
+const DOMAIN_LABEL = "[\\p{L}\\p{M}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]*[\\p{L}\\p{M}\\p{N}])?";
+const BARE_ADDRESS = new RegExp(`^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_\`{|}~-]+@${DOMAIN_LABEL}(?:\\.${DOMAIN_LABEL})+$`, "u");
+
+/** A key with a line break or a non-ASCII character can't be sent in a header. */
+const HEADER_SAFE = /^[\x21-\x7e]+$/;
+
+/** The source EmDash gives the test email from Settings → Email. */
+const TEST_EMAIL_SOURCE = "admin";
 
 /**
- * The category for one email source, from the "Categories" setting: one
- * `source: category` per line, where the source is the sending plugin's id
- * or "system" for EmDash's own mail. Returns undefined for a source that
- * isn't listed. Throws for a listed source whose category isn't one of
- * comail's, so a typo stops that source's mail (rather than sending a
- * broadcast as transactional) and leaves every other source working.
+ * Read the "Categories" setting: one `source: category` per line, where the
+ * source is the sending plugin's id or "system" for EmDash's own mail.
+ * Quotes, braces, list dashes, commas and capitals are forgiven, so an
+ * object copied from a 0.1 config works. Whatever still can't be read is
+ * returned in `invalid`.
  */
-export function categoryFor(setting: string | null, source: string): EmailCategory | undefined {
-	for (const raw of (setting ?? "").split("\n")) {
-		const line = raw.trim();
-		if (!line) continue;
-		const [name] = line.split(/[\s:=]/, 1);
-		if (name !== source) continue;
-		const value = line.slice(name.length).replace(/^[\s:=]+/, "");
+export function parseCategories(setting: string): { categories: Map<string, EmailCategory>; invalid: Array<{ source?: string; entry: string }> } {
+	const categories = new Map<string, EmailCategory>();
+	const invalid: Array<{ source?: string; entry: string }> = [];
+	for (const raw of setting.split(/[\n,]/)) {
+		const entry = raw.trim();
+		if (!/[^\s{}]/.test(entry)) continue;
+		const [source, value, ...rest] = entry.toLowerCase().match(/[a-z0-9@][a-z0-9_@/.-]*/g) ?? [];
 		const category = CATEGORIES.find((c) => c === value);
-		if (!category) {
-			throw new ComailError(
-				"NOT_CONFIGURED",
-				`The comail Categories setting has an unknown category for "${source}": "${value}". Use one of: ${CATEGORIES.join(", ")}`,
-				true,
-			);
-		}
-		return category;
+		if (source && category && rest.length === 0) categories.set(source, category);
+		else invalid.push({ ...(source ? { source } : {}), entry });
 	}
-	return undefined;
+	return { categories, invalid };
+}
+
+/**
+ * The category for one email source; undefined if it isn't listed. A mistake
+ * in a source's own line stops that source's mail, rather than sending a
+ * broadcast as transactional, and leaves other sources working. The test
+ * email fails on any mistake, so an admin finds out before the mail does.
+ */
+export function categoryFor(setting: string, source: string): EmailCategory | undefined {
+	const { categories, invalid } = parseCategories(setting);
+	const wrong = invalid.filter((i) => source === TEST_EMAIL_SOURCE || i.source === source.toLowerCase());
+	if (wrong.length > 0) {
+		throw new ComailError(
+			"NOT_CONFIGURED",
+			`Can't read this in the comail Categories setting: ${wrong.map((i) => JSON.stringify(i.entry)).join(", ")}. ` +
+				`Write one "source: category" per line. Categories: ${CATEGORIES.join(", ")}`,
+			true,
+		);
+	}
+	return categories.get(source.toLowerCase());
 }
 
 // did:plc is 24 lowercase base32 chars. did:web is a hostname (any case;
@@ -240,6 +265,9 @@ export async function deliver(event: EmailDeliverEvent, ctx: DeliverCtx): Promis
 	if (!apiKey || !did || !from) {
 		throw new ComailError("NOT_CONFIGURED", `Fill in the comail plugin settings. Missing: ${missing.join(", ")}`, true);
 	}
+	if (!HEADER_SAFE.test(apiKey)) {
+		throw new ComailError("NOT_CONFIGURED", "The comail API key has a line break, space or other character a key can't contain. Paste it again", true);
+	}
 	// comail answers a malformed DID or From with 400 INVALID_REQUEST, which
 	// reads as a per-recipient refusal; catch both here so a bulk send stops
 	// instead of failing every recipient one by one.
@@ -253,7 +281,7 @@ export async function deliver(event: EmailDeliverEvent, ctx: DeliverCtx): Promis
 			true,
 		);
 	}
-	const category = categoryFor(categories ?? null, source);
+	const category = categoryFor(categories ?? "", source);
 	const messageId = await sendViaComail(ctx.http, { apiKey, did }, {
 		from,
 		to: message.to,

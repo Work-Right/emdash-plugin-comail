@@ -235,7 +235,8 @@ pnpm smoke         # pack + load the tarball in plain Node
 - **Bare From only.** comail rejects `Name <addr>`. EmDash's form only
   checks for an "@", so `deliver` refuses it as `NOT_CONFIGURED`.
 - **A bad category stops only its own source**, so a typo in a plugin's
-  line can't stop sign-in mail.
+  line can't stop sign-in mail. EmDash's test email (source `admin`) fails
+  on any bad line, so it doubles as the settings check.
 - **Timeouts.** The sandboxes ignore `signal`, so the 10 s limit is a race
   in `sendViaComail`. The hook timeout is 15 s, above it: a hook timeout
   would surface as a generic error with no code.

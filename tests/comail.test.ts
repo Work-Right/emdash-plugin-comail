@@ -174,18 +174,39 @@ describe("categoryFor", () => {
 		expect(categoryFor(setting, "system")).toBe("verification");
 		expect(categoryFor(setting, "other")).toBe("bulk");
 		for (const c of CATEGORIES) expect(categoryFor(`x: ${c}`, "x")).toBe(c);
+		expect(categoryFor("@scope/a-plugin: bulk", "@scope/a-plugin")).toBe("bulk");
+	});
+
+	it("reads what someone might paste from a 0.1 config", () => {
+		for (const pasted of [
+			'{ gathering: "broadcast" }',
+			'{ gathering: "broadcast", system: "verification" }',
+			"{\n\tgathering: 'broadcast',\n}",
+			"- gathering: broadcast",
+			"Gathering: Broadcast",
+		]) {
+			expect(categoryFor(pasted, "gathering"), pasted).toBe("broadcast");
+			expect(categoryFor(pasted, "admin"), pasted).toBeUndefined();
+		}
 	});
 
 	it("is unset for a source that isn't listed", () => {
 		expect(categoryFor(setting, "gather")).toBeUndefined();
-		expect(categoryFor(null, "gathering")).toBeUndefined();
-		expect(categoryFor("", "")).toBeUndefined();
+		expect(categoryFor("", "gathering")).toBeUndefined();
+		expect(categoryFor("", "admin")).toBeUndefined();
 	});
 
-	it("a wrong category stops that source only", () => {
+	it("a mistake stops that source only", () => {
 		for (const source of ["typo", "empty", "bare"]) {
-			expect(() => categoryFor(setting, source), source).toThrow(/code=NOT_CONFIGURED retryable=true.*unknown category/);
+			expect(() => categoryFor(setting, source), source).toThrow(/code=NOT_CONFIGURED retryable=true.*Can't read this/);
 		}
+	});
+
+	it("the test email reports every mistake", () => {
+		expect(() => categoryFor(setting, "admin")).toThrow(/"typo: brodcast", "empty:", "bare"/);
+		expect(() => categoryFor("gathering broadcast now", "admin")).toThrow(/gathering broadcast now/);
+		expect(() => categoryFor("???", "admin")).toThrow(/\?\?\?/);
+		expect(categoryFor("gathering: broadcast", "admin")).toBeUndefined();
 	});
 });
 
@@ -238,11 +259,44 @@ describe("deliver (email:deliver hook)", () => {
 	});
 
 	it("stops (retryable) on a From that isn't a bare address", async () => {
-		for (const from of ["Events <events@example.com>", "nope", "a@b", "a@example.com, b@example.com"]) {
+		for (const from of [
+			"Events <events@example.com>",
+			"nope",
+			"a@b",
+			"a@example.com, b@example.com",
+			"events@example.com,",
+			"events@example.com.",
+			"mailto:events@example.com",
+			"(events)@example.com",
+			"events@-example.com",
+		]) {
 			const c = ctx({ ...SETTINGS, from }, ok);
 			expect(await failure(deliver(event("gathering"), c as never)), from).toMatchObject({ code: "NOT_CONFIGURED", retryable: true });
 			expect(c.http.fetch).not.toHaveBeenCalled();
 		}
+	});
+
+	it("accepts ordinary From addresses", async () => {
+		for (const from of ["events@example.com", "a.b+tag@mail.example.co.uk", "o'neil@example.com", "x@xn--bcher-kva.example", "x@bücher.example"]) {
+			const c = ctx({ ...SETTINGS, from }, ok);
+			await deliver(event("gathering"), c as never);
+			expect(c.http.fetch, from).toHaveBeenCalledTimes(1);
+		}
+	});
+
+	it("never puts the API key in an error", async () => {
+		const broken = ctx({ ...SETTINGS, apiKey: "atmos_first\nsecond" }, ok);
+		const refused = await failure(deliver(event("gathering"), broken as never));
+		expect(refused).toMatchObject({ code: "NOT_CONFIGURED", retryable: true });
+		expect(refused.message).not.toMatch(/atmos_first|second/);
+		expect(broken.http.fetch).not.toHaveBeenCalled();
+
+		const quoting = ctx({ ...SETTINGS, apiKey: "atmos_secret" }, async () => {
+			throw new TypeError('"Bearer atmos_secret" is an invalid header value');
+		});
+		const failed = await failure(deliver(event("gathering"), quoting as never));
+		expect(failed).toMatchObject({ code: "NETWORK", retryable: true });
+		expect(failed.message).not.toContain("atmos_secret");
 	});
 
 	it("stops (retryable) on a malformed DID instead of letting comail refuse each recipient", async () => {

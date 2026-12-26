@@ -40,9 +40,9 @@ Fill these in under **Admin → Plugins → comail**. No email goes out until th
 | **comail API key** | A secret, encrypted with `EMDASH_ENCRYPTION_KEY`. Sent as `Authorization: Bearer <key>`. |
 | **comail account DID** | Your comail account's DID, sent as `X-Atmos-DID`. |
 | **From address** | Sender address, on a domain enrolled with comail. comail rejects display names (`Name <addr>`), so enter the address alone. |
-| **Categories** | Optional. The comail category for each email **source**, one per line, such as `gathering: broadcast`. The source is the sending plugin's id, or `system` for EmDash's auth mail. Categories are `login-link`, `password-reset`, `mfa-otp`, `verification`, `bulk` and `broadcast`. Unlisted sources are sent as transactional. A mistyped category stops email from that source only. |
+| **Categories** | Optional. The comail category for each email **source**, one per line, such as `gathering: broadcast`. The source is the sending plugin's id, or `system` for EmDash's auth mail. Categories are `login-link`, `password-reset`, `mfa-otp`, `verification`, `bulk` and `broadcast`. Unlisted sources are sent as transactional. A line comail can't read stops email from that source only. |
 
-EmDash doesn't check these when you save them. Afterwards, send a test email from **Settings → Email**.
+EmDash barely checks these when you save them, so send a test email from **Settings → Email** afterwards. It fails if any line in Categories can't be read. It can't tell you about a source name that doesn't exist.
 
 ## Upgrading from 0.1
 
@@ -66,7 +66,7 @@ EmDash doesn't check these when you save them. Afterwards, send a test email fro
 
    This keeps comail running where it did before. Use `sandboxed: [comail]` instead if your site has a sandbox runner.
 4. Deploy, then enter the From address and categories under **Admin → Plugins → comail**. Write `categories: { gathering: "broadcast" }` as `gathering: broadcast`.
-5. Send a test email from **Settings → Email**.
+5. Send a test email from **Settings → Email**. It also checks the Categories lines.
 
 The package no longer exports `comailEmail`, `createPlugin` or `ComailError`.
 
