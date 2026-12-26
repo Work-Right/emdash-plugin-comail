@@ -22,7 +22,7 @@ Sites on 0.1 have to change their config and re-enter two settings. See [Upgradi
 ### Fixed
 - The 10 s send timeout works in EmDash's sandboxes, which ignore the abort signal (EPC-11).
 - One recipient comail refuses with an HTTP 500 no longer stops a broadcast, and a sending domain with wrong DKIM records (`DKIM_DNS_MISMATCH`) now does (EPC-11).
-- API keys never appear in error messages, which EmDash logs. That covers a key with a line break in it, which is now refused, and one pasted into the wrong setting (EPC-11).
+- An API key with a line break in it is refused, instead of being quoted in an error that EmDash logs. An `atmos_…` key pasted into the wrong setting is blanked out of errors too (EPC-11).
 - Release workflow: npm publish permission is limited to a job that installs no dependencies and publishes the already-tested tarball; prereleases go to the `next` tag (#8).
 - `pnpm smoke` resolves the package by name through its `exports` map, from an isolated scratch package, so a broken `exports` fails it (#8).
 

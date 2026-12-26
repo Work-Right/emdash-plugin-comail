@@ -195,12 +195,12 @@ async function exchange(
 	if (res.ok) {
 		const ok = (body ?? {}) as {
 			accepted?: Array<{ messageId?: number | string }>;
-			rejected?: Array<{ recipient?: string; error?: string }>;
+			rejected?: Array<{ recipient?: string; error?: unknown }>;
 		};
 		const accepted = ok.accepted?.[0];
 		if (accepted?.messageId != null) return String(accepted.messageId);
 		const rejected = ok.rejected?.[0];
-		if (rejected) throw new ComailError("REJECTED", rejected.error ?? "Recipient rejected", false);
+		if (rejected) throw new ComailError("REJECTED", typeof rejected.error === "string" ? rejected.error : "Recipient rejected", false);
 		return UNKNOWN_MESSAGE_ID;
 	}
 

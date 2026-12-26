@@ -55,6 +55,11 @@ describe("sendViaComail", () => {
 		});
 	});
 
+	it("a rejected recipient is still a refusal when its error isn't text", async () => {
+		const h = http(async () => json(200, { accepted: [], rejected: [{ recipient: MSG.to, error: { code: 550 } }] }));
+		expect(await failure(sendViaComail(h, CREDS, MSG))).toMatchObject({ name: "ComailError", code: "REJECTED", retryable: false });
+	});
+
 	it("an invalid request is a per-recipient refusal", async () => {
 		const h = http(async () => json(400, { error: "bad address", code: "INVALID_REQUEST" }));
 		expect(await failure(sendViaComail(h, CREDS, MSG))).toMatchObject({ code: "INVALID_REQUEST", retryable: false });
