@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ComailError, createComailDeliver, sendViaComail } from "../src/comail.js";
+import { CATEGORIES, categoryFor, ComailError, deliver, SEND_TIMEOUT_MS, sendViaComail } from "../src/comail.js";
 
 const CREDS = { did: "did:plc:test", apiKey: "atmos_secret" };
 const MSG = { from: "hello@example.com", to: "user@example.com", subject: "Hi", text: "Hello there" };
@@ -48,7 +48,11 @@ describe("sendViaComail", () => {
 
 	it("a rejected recipient is a per-recipient refusal", async () => {
 		const h = http(async () => json(200, { accepted: [], rejected: [{ recipient: MSG.to, error: "suppressed" }] }));
-		expect(await failure(sendViaComail(h, CREDS, MSG))).toMatchObject({ code: "REJECTED", retryable: false, message: "suppressed" });
+		expect(await failure(sendViaComail(h, CREDS, MSG))).toMatchObject({
+			code: "REJECTED",
+			retryable: false,
+			message: "[email-error/1 code=REJECTED retryable=false] suppressed",
+		});
 	});
 
 	it("an invalid request is a per-recipient refusal", async () => {
@@ -79,13 +83,47 @@ describe("sendViaComail", () => {
 		expect(await failure(sendViaComail(html, CREDS, MSG))).toMatchObject({ code: "BAD_RESPONSE", retryable: true });
 	});
 
-	it("a timeout has its own code: delivery is unknown", async () => {
-		const slow = http(async () => {
-			throw new DOMException("The operation timed out.", "TimeoutError");
+	describe("timeout", () => {
+		afterEach(() => vi.useRealTimers());
+
+		it("gives up by itself when the abort signal is ignored, as in EmDash's sandboxes", async () => {
+			vi.useFakeTimers();
+			const h = http(() => new Promise<Response>(() => {}));
+			const pending = failure(sendViaComail(h, CREDS, MSG));
+			await vi.advanceTimersByTimeAsync(SEND_TIMEOUT_MS - 1);
+			expect(h.fetch.mock.calls[0]![1]?.signal?.aborted).toBe(false);
+			await vi.advanceTimersByTimeAsync(1);
+			const err = await pending;
+			expect(err).toMatchObject({ code: "TIMEOUT", retryable: true });
+			expect(err.message).toMatch(/unknown/i);
+			expect(h.fetch.mock.calls[0]![1]?.signal?.aborted).toBe(true);
 		});
-		const err = await failure(sendViaComail(slow, CREDS, MSG));
-		expect(err).toMatchObject({ code: "TIMEOUT", retryable: true });
-		expect(err.message).toMatch(/unknown/i);
+
+		it("is still a TIMEOUT when the signal does cancel the request", async () => {
+			vi.useFakeTimers();
+			const h = http(
+				(_, init) => new Promise((__, reject) => init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason))),
+			);
+			const pending = failure(sendViaComail(h, CREDS, MSG));
+			await vi.advanceTimersByTimeAsync(SEND_TIMEOUT_MS);
+			expect(await pending).toMatchObject({ code: "TIMEOUT", retryable: true });
+		});
+
+		it("a 2xx whose body never ends is delivered; an error status is a bad response", async () => {
+			vi.useFakeTimers();
+			const stalled = (status: number) => http(async () => new Response(new ReadableStream(), { status }));
+			const sent = sendViaComail(stalled(200), CREDS, MSG);
+			const failed = failure(sendViaComail(stalled(400), CREDS, MSG));
+			await vi.advanceTimersByTimeAsync(SEND_TIMEOUT_MS);
+			expect(await sent).toBe("unknown");
+			expect(await failed).toMatchObject({ code: "BAD_RESPONSE", retryable: true });
+		});
+
+		it("leaves no timer behind after a send", async () => {
+			vi.useFakeTimers();
+			await sendViaComail(http(async () => json(200, { accepted: [{ messageId: 1 }] })), CREDS, MSG);
+			expect(vi.getTimerCount()).toBe(0);
+		});
 	});
 
 	it("a 2xx comail took counts as delivered even when its body is unreadable", async () => {
@@ -104,7 +142,56 @@ describe("sendViaComail", () => {
 	});
 });
 
-describe("createComailDeliver (email:deliver hook)", () => {
+describe("ComailError's marker", () => {
+	it("starts every message, with both fields", () => {
+		expect(new ComailError("INVALID_REQUEST", "bad address", false).message).toBe(
+			"[email-error/1 code=INVALID_REQUEST retryable=false] bad address",
+		);
+		expect(new ComailError("RATE_LIMITED", "slow down", true).message).toBe("[email-error/1 code=RATE_LIMITED retryable=true] slow down");
+	});
+
+	it("keeps the code inside the format, whatever comail sends", () => {
+		const marker = (code: string) => new ComailError(code, "x", false).message;
+		expect(marker("bad code] retryable=true")).toBe("[email-error/1 code=bad_code__retryable_true retryable=false] x");
+		expect(marker("")).toBe("[email-error/1 code=UNKNOWN retryable=false] x");
+		expect(marker("A".repeat(80))).toBe(`[email-error/1 code=${"A".repeat(64)} retryable=false] x`);
+	});
+
+	it("has the same code in the field as in the marker", () => {
+		expect(new ComailError("bad code]", "x", false).code).toBe("bad_code_");
+	});
+
+	it("has a class name callers accept in front of the marker", () => {
+		expect(new ComailError("X", "x", true).name).toMatch(/^[A-Za-z]{0,60}Error$/);
+	});
+});
+
+describe("categoryFor", () => {
+	const setting = "gathering: broadcast\r\n\n  system : verification \nother=bulk\ntypo: brodcast\nempty:\nbare\n";
+
+	it("reads one source per line, forgiving spaces and separators", () => {
+		expect(categoryFor(setting, "gathering")).toBe("broadcast");
+		expect(categoryFor(setting, "system")).toBe("verification");
+		expect(categoryFor(setting, "other")).toBe("bulk");
+		for (const c of CATEGORIES) expect(categoryFor(`x: ${c}`, "x")).toBe(c);
+	});
+
+	it("is unset for a source that isn't listed", () => {
+		expect(categoryFor(setting, "gather")).toBeUndefined();
+		expect(categoryFor(null, "gathering")).toBeUndefined();
+		expect(categoryFor("", "")).toBeUndefined();
+	});
+
+	it("a wrong category stops that source only", () => {
+		for (const source of ["typo", "empty", "bare"]) {
+			expect(() => categoryFor(setting, source), source).toThrow(/code=NOT_CONFIGURED retryable=true.*unknown category/);
+		}
+	});
+});
+
+describe("deliver (email:deliver hook)", () => {
+	const DID = "did:plc:ewvi7nxzyoun6zhxrhs64oiz";
+	const SETTINGS = { apiKey: "k", did: DID, from: "events@example.com" };
 	function ctx(settings: Record<string, string>, fetch: Fetch) {
 		return {
 			settings: { get: async (k: string) => settings[k] ?? null },
@@ -119,8 +206,7 @@ describe("createComailDeliver (email:deliver hook)", () => {
 	const ok: Fetch = async () => json(200, { accepted: [{ messageId: 1 }] });
 
 	it("sends from the configured address with the source's category", async () => {
-		const deliver = createComailDeliver({ from: "events@example.com", categories: { gathering: "broadcast" } });
-		const c = ctx({ apiKey: "k", did: "did:plc:ewvi7nxzyoun6zhxrhs64oiz" }, ok);
+		const c = ctx({ ...SETTINGS, from: " events@example.com ", categories: "gathering: broadcast" }, ok);
 		await deliver(event("gathering", { html: "<p>Hello</p>" }), c as never);
 		expect(JSON.parse(String(c.http.fetch.mock.calls[0]![1]?.body))).toEqual({
 			from: "events@example.com",
@@ -134,30 +220,43 @@ describe("createComailDeliver (email:deliver hook)", () => {
 		expect(JSON.parse(String(c.http.fetch.mock.calls[1]![1]?.body))).not.toHaveProperty("category");
 	});
 
-	it("stops (retryable) when the key or DID isn't set", async () => {
-		const deliver = createComailDeliver({ from: "events@example.com" });
-		const c = ctx({ apiKey: "k" }, ok);
-		expect(await failure(deliver(event("gathering"), c as never))).toMatchObject({ code: "NOT_CONFIGURED", retryable: true });
-		expect(c.http.fetch).not.toHaveBeenCalled();
+	it("stops (retryable) and names what's missing when a required setting isn't set", async () => {
+		for (const [key, label] of [["apiKey", "API key"], ["did", "account DID"], ["from", "From address"]] as const) {
+			const c = ctx({ ...SETTINGS, [key]: " " }, ok);
+			const err = await failure(deliver(event("gathering"), c as never));
+			expect(err).toMatchObject({ code: "NOT_CONFIGURED", retryable: true });
+			expect(err.message).toContain(`Missing: ${label}`);
+			expect(c.http.fetch).not.toHaveBeenCalled();
+		}
 	});
 
 	it("stops (retryable) and names the capability when ctx.http is missing", async () => {
-		const deliver = createComailDeliver({ from: "events@example.com" });
-		const c = { ...ctx({ apiKey: "k", did: "did:plc:ewvi7nxzyoun6zhxrhs64oiz" }, ok), http: undefined };
+		const c = { ...ctx(SETTINGS, ok), http: undefined };
 		const err = await failure(deliver(event("gathering"), c as never));
 		expect(err).toMatchObject({ code: "NOT_CONFIGURED", retryable: true });
-		expect((err as Error).message).toMatch(/network:request/);
+		expect(err.message).toMatch(/network:request/);
+	});
+
+	it("stops (retryable) on a From that isn't a bare address", async () => {
+		for (const from of ["Events <events@example.com>", "nope", "a@b", "a@example.com, b@example.com"]) {
+			const c = ctx({ ...SETTINGS, from }, ok);
+			expect(await failure(deliver(event("gathering"), c as never)), from).toMatchObject({ code: "NOT_CONFIGURED", retryable: true });
+			expect(c.http.fetch).not.toHaveBeenCalled();
+		}
 	});
 
 	it("stops (retryable) on a malformed DID instead of letting comail refuse each recipient", async () => {
-		const deliver = createComailDeliver({ from: "events@example.com" });
-		const c = ctx({ apiKey: "k", did: "did:plc:not valid" }, ok);
-		expect(await failure(deliver(event("gathering"), c as never))).toMatchObject({ code: "NOT_CONFIGURED", retryable: true });
-		const upper = ctx({ apiKey: "k", did: "did:plc:EWVI7NXZYOUN6ZHXRHS64OIZ" }, ok);
-		expect(await failure(deliver(event("gathering"), upper as never))).toMatchObject({ code: "NOT_CONFIGURED" });
-		for (const did of ["did:web:.", "did:web:-", "did:web:example..com", "did:web:example.com.", "did:web:-example.com"]) {
-			const bad = ctx({ apiKey: "k", did }, ok);
-			expect(await failure(deliver(event("gathering"), bad as never)), did).toMatchObject({ code: "NOT_CONFIGURED" });
+		for (const did of [
+			"did:plc:not valid",
+			"did:plc:EWVI7NXZYOUN6ZHXRHS64OIZ",
+			"did:web:.",
+			"did:web:-",
+			"did:web:example..com",
+			"did:web:example.com.",
+			"did:web:-example.com",
+		]) {
+			const bad = ctx({ ...SETTINGS, did }, ok);
+			expect(await failure(deliver(event("gathering"), bad as never)), did).toMatchObject({ code: "NOT_CONFIGURED", retryable: true });
 			expect(bad.http.fetch).not.toHaveBeenCalled();
 		}
 		for (const did of [
@@ -166,16 +265,14 @@ describe("createComailDeliver (email:deliver hook)", () => {
 			"did:web:example.com%3A8443:users:al%40ice",
 			"did:web:localhost%3A8080",
 		]) {
-			const web = ctx({ apiKey: "k", did }, ok);
+			const web = ctx({ ...SETTINGS, did }, ok);
 			await deliver(event("gathering"), web as never);
 			expect(web.http.fetch).toHaveBeenCalledTimes(1);
 		}
-		expect(c.http.fetch).not.toHaveBeenCalled();
 	});
 
 	it("refuses cc (comail sends one recipient per call)", async () => {
-		const deliver = createComailDeliver({ from: "events@example.com" });
-		const c = ctx({ apiKey: "k", did: "did:plc:ewvi7nxzyoun6zhxrhs64oiz" }, ok);
+		const c = ctx(SETTINGS, ok);
 		expect(await failure(deliver(event("x", { cc: ["b@example.com"] }), c as never))).toMatchObject({
 			code: "CC_UNSUPPORTED",
 			retryable: false,

@@ -1,7 +1,7 @@
 {
 	"name": "emdash-plugin-comail",
-	"version": "0.1.0",
-	"description": "comail.at email transport for EmDash: every plugin's ctx.email.send() goes out through comail",
+	"version": "0.2.0",
+	"description": "Sandboxed comail.at email transport for EmDash: all of a site's email goes out through comail",
 	"keywords": [
 		"emdash",
 		"emdash-plugin",
@@ -20,19 +20,19 @@
 	"license": "MIT",
 	"type": "module",
 	"sideEffects": false,
-	"main": "./dist/index.js",
-	"types": "./dist/index.d.ts",
+	"main": "./dist/index.mjs",
+	"types": "./dist/index.d.mts",
 	"exports": {
 		".": {
-			"types": "./dist/index.d.ts",
-			"import": "./dist/index.js",
-			"default": "./dist/index.js"
+			"types": "./dist/index.d.mts",
+			"import": "./dist/index.mjs"
 		},
+		"./sandbox": "./dist/plugin.mjs",
 		"./package.json": "./package.json"
 	},
 	"files": [
 		"dist",
-		"src"
+		"emdash-plugin.jsonc"
 	],
 	"engines": {
 		"node": ">=22.16"
@@ -42,18 +42,21 @@
 	},
 	"packageManager": "pnpm@12.16.1",
 	"scripts": {
-		"build": "rm -rf dist && tsc -p tsconfig.build.json",
+		"build": "emdash-plugin build",
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit",
+		"validate": "emdash-plugin validate && emdash-plugin bundle --validate-only",
 		"smoke": "node scripts/smoke-pack.mjs",
-		"prepack": "pnpm build"
+		"prepack": "pnpm build 1>&2"
 	},
 	"peerDependencies": {
 		"emdash": ">=1.7.0"
 	},
 	"devDependencies": {
+		"@emdash-cms/plugin-cli": "0.13.9",
+		"@emdash-cms/plugin-test": "0.2.16",
 		"@types/node": "^26.6.11",
-		"emdash": "^1.7.0",
+		"emdash": "^1.8.0",
 		"typescript": "^6.0.3",
 		"vitest": "^4.1.12"
 	}

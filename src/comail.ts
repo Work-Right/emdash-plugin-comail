@@ -1,4 +1,4 @@
-import type { EmailDeliverEvent, PluginContext } from "emdash";
+import type { EmailDeliverEvent, PluginContext } from "emdash/plugin";
 
 /**
  * comail.at's HTTP Send API (cooperative email for the atproto network).
@@ -24,17 +24,28 @@ export const CATEGORIES: readonly EmailCategory[] = [
  * A failed send. `retryable: true` means "the whole run should pause":
  * rate limits, outages, and also auth or configuration problems, which no
  * other recipient would get past either. `retryable: false` is a refusal
- * of this one recipient (rejected, invalid address). Callers such as
- * emdash-plugin-gathering read these two fields off the thrown error.
+ * of this one recipient (rejected, invalid address).
+ *
+ * Callers such as emdash-plugin-gathering need both values, but EmDash's
+ * sandboxes pass on only an error's message. So the message always starts
+ * with a marker they can read back:
+ * `[email-error/1 code=INVALID_REQUEST retryable=false] bad address`.
+ * The format is shared with gathering's README; changing it breaks callers.
+ * `code` and `retryable` still survive when the plugin runs in-process.
+ *
+ * `name` must be letters only and end in "Error": Cloudflare's sandbox can
+ * put it in front of the message, and callers accept nothing else there.
  */
 export class ComailError extends Error {
 	override readonly name = "ComailError";
-	constructor(
-		readonly code: string,
-		message: string,
-		readonly retryable: boolean,
-	) {
-		super(message);
+	readonly code: string;
+	readonly retryable: boolean;
+	constructor(code: string, message: string, retryable: boolean) {
+		// comail picks some of these codes, so keep them inside the format.
+		const safeCode = code.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 64) || "UNKNOWN";
+		super(`[email-error/1 code=${safeCode} retryable=${retryable}] ${message}`);
+		this.code = safeCode;
+		this.retryable = retryable;
 	}
 }
 
@@ -63,9 +74,8 @@ const RETRYABLE_CODES = new Set(["RATE_LIMITED", "QUEUE_FULL", "TEMPORARILY_UNAV
 /** Returned when comail took the message (2xx) but its body named no id. */
 export const UNKNOWN_MESSAGE_ID = "unknown";
 
-function isTimeout(e: unknown): boolean {
-	return e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
-}
+/** How long to wait for comail. Below the hook's own timeout, which would hide the code. */
+export const SEND_TIMEOUT_MS = 10_000;
 
 /**
  * Send one message; resolves with comail's message id, throws ComailError.
@@ -83,37 +93,64 @@ function isTimeout(e: unknown): boolean {
  *   comail may have accepted the mail, so resuming can send it twice.
  */
 export async function sendViaComail(http: HttpLike, creds: ComailCredentials, msg: ComailMessage): Promise<string> {
+	// EmDash's sandboxes drop the abort signal, so the deadline is a race here.
+	// The signal is still passed: in-process, it cancels the request.
+	const abort = new AbortController();
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const deadline = new Promise<never>((_, reject) => {
+		timer = setTimeout(() => {
+			reject(new ComailError("TIMEOUT", `comail didn't answer within ${SEND_TIMEOUT_MS / 1000} s; delivery is unknown`, true));
+			abort.abort();
+		}, SEND_TIMEOUT_MS);
+	});
+	try {
+		return await exchange(http, creds, msg, deadline, abort.signal);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+async function exchange(
+	http: HttpLike,
+	creds: ComailCredentials,
+	msg: ComailMessage,
+	deadline: Promise<never>,
+	signal: AbortSignal,
+): Promise<string> {
 	let res: Response;
 	try {
-		res = await http.fetch(SEND_URL, {
-			method: "POST",
-			signal: AbortSignal.timeout(10_000),
-			headers: {
-				"Content-Type": "application/json",
-				"X-Atmos-DID": creds.did,
-				Authorization: `Bearer ${creds.apiKey}`,
-			},
-			body: JSON.stringify({
-				from: msg.from,
-				to: msg.to,
-				subject: msg.subject,
-				text: msg.text,
-				...(msg.html ? { html: msg.html } : {}),
-				...(msg.replyTo ? { replyTo: msg.replyTo } : {}),
-				...(msg.category ? { category: msg.category } : {}),
+		res = await Promise.race([
+			http.fetch(SEND_URL, {
+				method: "POST",
+				signal,
+				headers: {
+					"Content-Type": "application/json",
+					"X-Atmos-DID": creds.did,
+					Authorization: `Bearer ${creds.apiKey}`,
+				},
+				body: JSON.stringify({
+					from: msg.from,
+					to: msg.to,
+					subject: msg.subject,
+					text: msg.text,
+					...(msg.html ? { html: msg.html } : {}),
+					...(msg.replyTo ? { replyTo: msg.replyTo } : {}),
+					...(msg.category ? { category: msg.category } : {}),
+				}),
 			}),
-		});
+			deadline,
+		]);
 	} catch (e) {
-		if (isTimeout(e)) {
-			throw new ComailError("TIMEOUT", "comail didn't answer within 10 s; delivery is unknown", true);
-		}
+		if (e instanceof ComailError) throw e;
 		throw new ComailError("NETWORK", String(e), true);
 	}
 
+	// The status is known from here on, so a body that stalls past the
+	// deadline is handled like one that can't be read.
 	let body: unknown = null;
 	let parsed = true;
 	try {
-		body = await res.json();
+		body = await Promise.race([res.json(), deadline]);
 	} catch {
 		parsed = false;
 	}
@@ -138,14 +175,35 @@ export async function sendViaComail(http: HttpLike, creds: ComailCredentials, ms
 	throw new ComailError(code, message, !perMessage);
 }
 
-export interface ComailOptions {
-	/** Sender address. Must be a bare address on a domain enrolled with comail. */
-	from: string;
-	/**
-	 * comail category per EmDash email source (the sending plugin's id, or
-	 * "system" for auth mail), e.g. `{ gathering: "broadcast" }`.
-	 */
-	categories?: Record<string, EmailCategory>;
+/** comail refuses `Name <addr>`, so the From setting must be the address alone. */
+const BARE_ADDRESS = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+
+/**
+ * The category for one email source, from the "Categories" setting: one
+ * `source: category` per line, where the source is the sending plugin's id
+ * or "system" for EmDash's own mail. Returns undefined for a source that
+ * isn't listed. Throws for a listed source whose category isn't one of
+ * comail's, so a typo stops that source's mail (rather than sending a
+ * broadcast as transactional) and leaves every other source working.
+ */
+export function categoryFor(setting: string | null, source: string): EmailCategory | undefined {
+	for (const raw of (setting ?? "").split("\n")) {
+		const line = raw.trim();
+		if (!line) continue;
+		const [name] = line.split(/[\s:=]/, 1);
+		if (name !== source) continue;
+		const value = line.slice(name.length).replace(/^[\s:=]+/, "");
+		const category = CATEGORIES.find((c) => c === value);
+		if (!category) {
+			throw new ComailError(
+				"NOT_CONFIGURED",
+				`The comail Categories setting has an unknown category for "${source}": "${value}". Use one of: ${CATEGORIES.join(", ")}`,
+				true,
+			);
+		}
+		return category;
+	}
+	return undefined;
 }
 
 // did:plc is 24 lowercase base32 chars. did:web is a hostname (any case;
@@ -158,45 +216,56 @@ const isDid = (did: string) => DID_PLC.test(did) || DID_WEB.test(did);
 
 type DeliverCtx = Pick<PluginContext, "settings" | "http" | "log">;
 
-/** The `email:deliver` handler. Exported for tests; use `comailEmail()`. */
-export function createComailDeliver(options: ComailOptions) {
-	return async (event: EmailDeliverEvent, ctx: DeliverCtx): Promise<void> => {
-		const { message, source } = event;
-		if (message.cc?.length) {
-			throw new ComailError("CC_UNSUPPORTED", "comail sends to one recipient per message; cc is not supported", false);
-		}
-		const apiKey = (await ctx.settings.get<string>("apiKey"))?.trim();
-		const did = (await ctx.settings.get<string>("did"))?.trim();
-		if (!ctx.http) {
-			throw new ComailError(
-				"NOT_CONFIGURED",
-				"comail has no network access: grant the plugin the network:request capability",
-				true,
-			);
-		}
-		if (!apiKey || !did) {
-			throw new ComailError("NOT_CONFIGURED", "Set the comail API key and DID in the plugin settings", true);
-		}
-		// comail answers a malformed DID with 400 INVALID_REQUEST, which reads
-		// as a per-recipient refusal; catch it here so a bulk send stops instead
-		// of failing every recipient one by one.
-		if (!isDid(did)) {
-			throw new ComailError("NOT_CONFIGURED", `The comail DID setting isn't a valid DID: ${did}`, true);
-		}
-		const category = options.categories?.[source];
-		const messageId = await sendViaComail(ctx.http, { apiKey, did }, {
-			from: options.from,
-			to: message.to,
-			subject: message.subject,
-			text: message.text,
-			...(message.html ? { html: message.html } : {}),
-			...(message.replyTo ? { replyTo: message.replyTo } : {}),
-			...(category ? { category } : {}),
-		});
-		if (messageId === UNKNOWN_MESSAGE_ID) {
-			ctx.log.warn("comail accepted the email but returned no message id", { source });
-		} else {
-			ctx.log.info("email delivered via comail", { source, messageId });
-		}
-	};
+/** The `email:deliver` handler. */
+export async function deliver(event: EmailDeliverEvent, ctx: DeliverCtx): Promise<void> {
+	const { message, source } = event;
+	if (message.cc?.length) {
+		throw new ComailError("CC_UNSUPPORTED", "comail sends to one recipient per message; cc is not supported", false);
+	}
+	if (!ctx.http) {
+		throw new ComailError(
+			"NOT_CONFIGURED",
+			"comail has no network access: grant the plugin the network:request capability",
+			true,
+		);
+	}
+	const setting = async (key: string) => (await ctx.settings.get<string>(key))?.trim();
+	const [apiKey, did, from, categories] = await Promise.all([
+		setting("apiKey"),
+		setting("did"),
+		setting("from"),
+		setting("categories"),
+	]);
+	const missing = [!apiKey && "API key", !did && "account DID", !from && "From address"].filter(Boolean);
+	if (!apiKey || !did || !from) {
+		throw new ComailError("NOT_CONFIGURED", `Fill in the comail plugin settings. Missing: ${missing.join(", ")}`, true);
+	}
+	// comail answers a malformed DID or From with 400 INVALID_REQUEST, which
+	// reads as a per-recipient refusal; catch both here so a bulk send stops
+	// instead of failing every recipient one by one.
+	if (!isDid(did)) {
+		throw new ComailError("NOT_CONFIGURED", `The comail DID setting isn't a valid DID: ${did}`, true);
+	}
+	if (!BARE_ADDRESS.test(from)) {
+		throw new ComailError(
+			"NOT_CONFIGURED",
+			`The comail From setting must be an address alone, like events@example.com, without a display name: ${from}`,
+			true,
+		);
+	}
+	const category = categoryFor(categories ?? null, source);
+	const messageId = await sendViaComail(ctx.http, { apiKey, did }, {
+		from,
+		to: message.to,
+		subject: message.subject,
+		text: message.text,
+		...(message.html ? { html: message.html } : {}),
+		...(message.replyTo ? { replyTo: message.replyTo } : {}),
+		...(category ? { category } : {}),
+	});
+	if (messageId === UNKNOWN_MESSAGE_ID) {
+		ctx.log.warn("comail accepted the email but returned no message id", { source });
+	} else {
+		ctx.log.info("email delivered via comail", { source, messageId });
+	}
 }

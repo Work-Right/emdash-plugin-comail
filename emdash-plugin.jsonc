@@ -1,0 +1,53 @@
+{
+	"$schema": "./node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
+
+	// The slug is the plugin id. Sites keep their settings under it: don't change it.
+	"slug": "comail",
+	// PLACEHOLDER. The Atmosphere account that will own the registry listing
+	// isn't chosen yet (EPC-11). `emdash-plugin publish` refuses to publish
+	// while this doesn't match the signed-in account. npm doesn't use it.
+	"publisher": "publisher-not-chosen.invalid",
+
+	"name": "comail",
+	"description": "Sends all of your site's email through comail.at.",
+	"license": "MIT",
+	"author": { "name": "Work-Right", "url": "https://github.com/Work-Right" },
+	"security": { "url": "https://github.com/Work-Right/emdash-plugin-comail/security/advisories/new" },
+	"keywords": ["email", "email-transport", "comail", "atproto"],
+	"repo": "https://github.com/Work-Right/emdash-plugin-comail",
+
+	// Provide the exclusive `email:deliver` hook, and POST to comail, nowhere else.
+	"capabilities": ["hooks.email-transport:register", "network:request"],
+	"allowedHosts": ["smtp.atmos.email"],
+	"storage": {},
+
+	// EmDash builds the settings form from this, under Plugins → comail.
+	"admin": {
+		"settingsSchema": {
+			"apiKey": {
+				"type": "secret",
+				"label": "comail API key",
+				"description": "Sent as Authorization: Bearer <key>.",
+			},
+			"did": {
+				"type": "string",
+				"label": "comail account DID",
+				"description": "Sent as X-Atmos-DID, e.g. did:plc:…",
+			},
+			"from": {
+				"type": "email",
+				"label": "From address",
+				"description": "The address alone, without a name, on a domain enrolled with comail.",
+				"placeholder": "events@example.com",
+			},
+			"categories": {
+				"type": "string",
+				"multiline": true,
+				"label": "Categories (optional)",
+				"description": "One per line, as source: category, e.g. gathering: broadcast. The source is the sending plugin's id, or system for EmDash's own mail. Categories: login-link, password-reset, mfa-otp, verification, bulk, broadcast. Mail from any other source is sent as transactional.",
+			},
+		},
+	},
+
+	"release": { "requires": { "env:emdash": ">=1.7.0" } },
+}

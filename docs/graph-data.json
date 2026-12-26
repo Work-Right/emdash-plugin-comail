@@ -329,6 +329,105 @@
       "created_at": "2026-12-07T12:26:41.309698-08:00",
       "updated_at": "2026-12-07T12:26:41.309698-08:00",
       "metadata_json": "{\"branch\":\"fix/release-hardening\",\"confidence\":95}"
+    },
+    {
+      "id": 32,
+      "change_id": "a19d4a7d-799a-4a39-8c48-7163401b8cf5",
+      "node_type": "goal",
+      "title": "EPC-11: list comail in the EmDash plugin registry as a sandboxed plugin",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-22T10:15:28.555481-08:00",
+      "updated_at": "2026-12-22T10:15:28.555481-08:00",
+      "metadata_json": "{\"branch\":\"sesh/is-everything-published\",\"confidence\":80,\"prompt\":\"Does that mean it's in the emdash plugin registry?\\n[assistant offered: create a Jira item for a sandboxed comail and test whether code/retryable survive the sandbox]\\nYup\"}"
+    },
+    {
+      "id": 33,
+      "change_id": "5a34fb09-b32e-4a5a-b423-47d5870ad04a",
+      "node_type": "action",
+      "title": "Run real comail errors through EmDash's workerd, dev and Cloudflare sandbox runners",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-22T10:15:28.575019-08:00",
+      "updated_at": "2026-12-22T10:15:28.575019-08:00",
+      "metadata_json": "{\"branch\":\"sesh/is-everything-published\",\"confidence\":95}"
+    },
+    {
+      "id": 34,
+      "change_id": "c82dc33e-b4a0-440b-9643-4b5f795e927e",
+      "node_type": "outcome",
+      "title": "code and retryable:false are lost in all three sandboxes as EmDash configures them; only the message text survives. fetch AbortSignal is ignored too",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-22T10:15:28.592543-08:00",
+      "updated_at": "2026-12-22T10:15:28.592543-08:00",
+      "metadata_json": "{\"branch\":\"sesh/is-everything-published\",\"confidence\":95}"
+    },
+    {
+      "id": 35,
+      "change_id": "e1f11190-ba60-4f2b-8ecf-e44222e9e3f3",
+      "node_type": "option",
+      "title": "Sandboxed comail carries its code in the error message; gathering parses it",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-22T10:15:28.610892-08:00",
+      "updated_at": "2026-12-22T10:15:28.610892-08:00",
+      "metadata_json": "{\"branch\":\"sesh/is-everything-published\",\"confidence\":80}"
+    },
+    {
+      "id": 36,
+      "change_id": "b72200ce-3734-48fc-8188-1b417e8b143c",
+      "node_type": "option",
+      "title": "Stay native and npm-only",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-22T10:15:28.629261-08:00",
+      "updated_at": "2026-12-22T10:15:28.629261-08:00",
+      "metadata_json": "{\"branch\":\"sesh/is-everything-published\",\"confidence\":50}"
+    },
+    {
+      "id": 37,
+      "change_id": "51b08abe-5307-413e-876c-2139e787b691",
+      "node_type": "decision",
+      "title": "Error marker goes first and is versioned: [email-error/1 code=X retryable=false] text",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-25T14:19:06.638382-08:00",
+      "updated_at": "2026-12-25T14:19:06.638382-08:00",
+      "metadata_json": "{\"branch\":\"sesh/is-everything-published\",\"confidence\":90}"
+    },
+    {
+      "id": 38,
+      "change_id": "8c0431e4-cad9-4725-b41d-a54d1fb11bfd",
+      "node_type": "outcome",
+      "title": "Marker read back correctly in 30/30 live sandbox checks (Node, dev, Cloudflare); no truncation at 20k chars",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-25T14:19:06.656481-08:00",
+      "updated_at": "2026-12-25T14:19:06.656481-08:00",
+      "metadata_json": "{\"branch\":\"sesh/is-everything-published\",\"confidence\":95}"
+    },
+    {
+      "id": 39,
+      "change_id": "d7955ef7-0fbe-4ed3-b47f-d0b9f73df2ff",
+      "node_type": "action",
+      "title": "Convert comail to one sandboxed plugin: settings instead of options, error marker, own send timeout",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-25T18:55:25.996614-08:00",
+      "updated_at": "2026-12-25T18:55:25.996614-08:00",
+      "metadata_json": "{\"branch\":\"feat/EPC-11-sandboxed-comail\",\"confidence\":90}"
+    },
+    {
+      "id": 40,
+      "change_id": "1ced3bc0-8ccf-47bd-bb6d-dcd4dbf9ab52",
+      "node_type": "outcome",
+      "title": "Real build matches gathering's merged parser on Node, dev, in-process and the Cloudflare runner; timeout works on all four",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-25T18:55:26.036547-08:00",
+      "updated_at": "2026-12-25T18:55:26.036547-08:00",
+      "metadata_json": "{\"branch\":\"feat/EPC-11-sandboxed-comail\",\"confidence\":95}"
     }
   ],
   "edges": [
@@ -705,6 +804,94 @@
       "weight": 1.0,
       "rationale": "follow-up publish verified",
       "created_at": "2026-12-07T12:26:42.768317-08:00"
+    },
+    {
+      "id": 37,
+      "from_node_id": 32,
+      "to_node_id": 33,
+      "from_change_id": "a19d4a7d-799a-4a39-8c48-7163401b8cf5",
+      "to_change_id": "5a34fb09-b32e-4a5a-b423-47d5870ad04a",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Feasibility test",
+      "created_at": "2026-12-22T10:15:28.637872-08:00"
+    },
+    {
+      "id": 38,
+      "from_node_id": 33,
+      "to_node_id": 34,
+      "from_change_id": "5a34fb09-b32e-4a5a-b423-47d5870ad04a",
+      "to_change_id": "c82dc33e-b4a0-440b-9643-4b5f795e927e",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Result",
+      "created_at": "2026-12-22T10:15:28.644975-08:00"
+    },
+    {
+      "id": 39,
+      "from_node_id": 32,
+      "to_node_id": 35,
+      "from_change_id": "a19d4a7d-799a-4a39-8c48-7163401b8cf5",
+      "to_change_id": "e1f11190-ba60-4f2b-8ecf-e44222e9e3f3",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Possible approach",
+      "created_at": "2026-12-22T10:15:28.652104-08:00"
+    },
+    {
+      "id": 40,
+      "from_node_id": 32,
+      "to_node_id": 36,
+      "from_change_id": "a19d4a7d-799a-4a39-8c48-7163401b8cf5",
+      "to_change_id": "b72200ce-3734-48fc-8188-1b417e8b143c",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Possible approach",
+      "created_at": "2026-12-22T10:15:28.658704-08:00"
+    },
+    {
+      "id": 41,
+      "from_node_id": 35,
+      "to_node_id": 37,
+      "from_change_id": "e1f11190-ba60-4f2b-8ecf-e44222e9e3f3",
+      "to_change_id": "51b08abe-5307-413e-876c-2139e787b691",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Chosen approach, layout requested by gathering",
+      "created_at": "2026-12-25T14:19:06.664340-08:00"
+    },
+    {
+      "id": 42,
+      "from_node_id": 37,
+      "to_node_id": 38,
+      "from_change_id": "51b08abe-5307-413e-876c-2139e787b691",
+      "to_change_id": "8c0431e4-cad9-4725-b41d-a54d1fb11bfd",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Verified",
+      "created_at": "2026-12-25T14:19:06.671127-08:00"
+    },
+    {
+      "id": 43,
+      "from_node_id": 37,
+      "to_node_id": 39,
+      "from_change_id": "51b08abe-5307-413e-876c-2139e787b691",
+      "to_change_id": "d7955ef7-0fbe-4ed3-b47f-d0b9f73df2ff",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Implements the marker format",
+      "created_at": "2026-12-25T18:55:26.017627-08:00"
+    },
+    {
+      "id": 44,
+      "from_node_id": 39,
+      "to_node_id": 40,
+      "from_change_id": "d7955ef7-0fbe-4ed3-b47f-d0b9f73df2ff",
+      "to_change_id": "1ced3bc0-8ccf-47bd-bb6d-dcd4dbf9ab52",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Verified in live sandboxes",
+      "created_at": "2026-12-25T18:55:26.043753-08:00"
     }
   ]
 }
